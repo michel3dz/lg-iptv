@@ -204,7 +204,6 @@ I18n.add('tr', {
     "player.err_dolby": "Bu kanal Dolby ses kullanıyor — başka bir oynatıcı denemek için KIRMIZI tuşa basın veya HD sürümünü kullanın.",
     "player.err_try_red": "Başka bir oynatıcı denemek için KIRMIZI tuşa basın.",
     "player.cant_play": "Bu kanal oynatılamıyor",
-    "player.vod_cant_play": "Bu video oynatılamıyor",
     "player.press_ok_sound": "Ses için OK tuşuna basın",
     "player.reconnecting": "Yeniden bağlanıyor",
     "player.engine": "Oynatıcı: {name}",

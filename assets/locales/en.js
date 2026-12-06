@@ -210,7 +210,6 @@ I18n.add('en', {
     "player.err_dolby": "This channel uses Dolby audio — press RED to try another player, or use the HD version.",
     "player.err_try_red": "Press RED to try a different player.",
     "player.cant_play": "Can’t play this channel",
-    "player.vod_cant_play": "Can’t play this video",
     "player.press_ok_sound": "Press OK for sound",
     "player.reconnecting": "Reconnecting",
     "player.engine": "Player: {name}",

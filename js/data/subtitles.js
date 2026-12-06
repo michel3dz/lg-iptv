@@ -409,6 +409,143 @@ window.Subs = (function () {
         return out;
     }
 
+    /* ── Sidecar probe ────────────────────────────────────────────────────────
+       Several panels serve a subtitle file next to the stream at the same path
+       with the extension swapped, without ever mentioning it in the API. It is
+       the only remaining place a real file can come from, so it is worth one
+       speculative request — but only when the API gave us no files, and only
+       with two guards, because the same URL on a panel that ignores extensions
+       returns the MOVIE:
+
+         • a Range header caps what we ask for at 128 KB
+         • the response is rejected before its body is read unless the
+           content-type looks textual and the length is subtitle-sized
+
+       Then the body itself must actually look like SRT or WebVTT. A panel's
+       404 page is text/html of a plausible size and would otherwise sail
+       through as a "subtitle" that renders as markup over the video. */
+    /* SRT and VTT go to a <track> after conversion; ASS/SSA are drawn by
+       player/ass.js. `.sub` stays on the list without a renderer behind it
+       because finding one is still worth reporting — "the file is there but in
+       a format this app can't render" is a different answer from "there is no
+       file", and only one of them is worth acting on. */
+    var PROBE_EXTS   = ['srt', 'vtt', 'ass', 'ssa', 'sub'];
+    var PROBE_LANGS  = ['en', 'eng'];
+    var PROBE_MAX    = 512 * 1024;
+    var PROBE_TIMEOUT = 3500;
+
+    function looksLikeSubtitle(text) {
+        if (!text) return false;
+        var head = String(text).slice(0, 4096);
+        if (/^﻿?\s*WEBVTT/.test(head)) return true;
+        /* ASS/SSA. This test used to be SRT/VTT only, which meant the probe
+           fetched a perfectly good `.ass` sitting next to the stream, failed to
+           recognise it, and logged "not subtitle text" — the file was on the
+           list of extensions to look for but could never pass the check that
+           decides whether to keep it. Matched on the section headers rather than
+           a timestamp because ASS timecodes ("0:00:12.30") are far too loose a
+           pattern to identify a file by on their own. */
+        if (/\[Script Info\]/i.test(head) ||
+            (/\[(?:V4\+?|V4\+\+) Styles\]/i.test(head) && /\[Events\]/i.test(head))) return true;
+        return /\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}/.test(head);
+    }
+
+    /* What every candidate returned. A probe that can only say "found nothing"
+       cannot distinguish a provider with no sidecar files from a fault in the
+       probe itself — which is precisely how the octet-stream rule below hid
+       real subtitles for months. There is no console on a TV, so the probe
+       keeps its own record. */
+    var _probeLog = [];
+    function probeLog() { return _probeLog.slice(); }
+
+    function probeOne(url) {
+        var name = String(url).replace(/^.*\//, '').replace(/\?.*$/, '');
+        return Net.request(url, {
+            timeout: PROBE_TIMEOUT,
+            headers: { 'Range': 'bytes=0-131071' }
+        }).then(function (res) {
+            var type = '', len = 0, partial = false;
+            try {
+                type = (res.headers && res.headers.get('content-type')) || '';
+                len  = parseInt((res.headers && res.headers.get('content-length')) || '0', 10) || 0;
+                partial = (res.status === 206);
+            } catch (e) {}
+
+            /* Only unambiguous media is refused outright. `octet-stream` is NOT
+               unambiguous — it is what most servers label a .srt with, since SRT
+               has no registered MIME type — so refusing it here threw away real
+               subtitle files before looksLikeSubtitle() could identify them, and
+               reported "none next to the stream" for providers that had them.
+               Size, below, is what actually stops a movie being downloaded. */
+            if (/video|audio|image/i.test(type)) {
+                _probeLog.push(name + ': is ' + type);
+                return null;
+            }
+
+            /* A 206 means the Range was honoured, so at most 128KB is arriving
+               regardless of how large the file is. Without one, insist on a
+               declared length that is small enough to be a subtitle. */
+            if (!partial && (len === 0 || len > PROBE_MAX)) {
+                _probeLog.push(name + ': ' + (len
+                    ? 'too big (' + Math.round(len / 1024) + 'KB)'
+                    : 'no size given and range ignored'));
+                return null;
+            }
+            return res.text();
+        }).then(function (text) {
+            if (text === null || text === undefined) return null;
+            if (looksLikeSubtitle(text)) { _probeLog.push(name + ': subtitle found'); return url; }
+            _probeLog.push(name + ': not subtitle text');
+            return null;
+        })['catch'](function (err) {
+            _probeLog.push(name + ': ' + ((err && err.message) || 'request failed'));
+            return null;
+        });
+    }
+
+    function probeAll(urls) {
+        var pending = [];
+        for (var i = 0; i < urls.length; i++) pending.push(probeOne(urls[i]));
+        return Promise.all(pending).then(function (res) {
+            var out = [];
+            for (var j = 0; j < res.length; j++) if (res[j]) out.push(res[j]);
+            return out;
+        });
+    }
+
+    /* `streamUrl` is the playback URL — the extension is swapped on a copy.
+
+       Done in two stages so the common case stays cheap. Stage one is the plain
+       name the video has; only if that finds nothing does stage two try the
+       language-tagged names ("movie.en.srt" beside "movie.mkv"), which is how a
+       lot of providers label them and which the old single-stage probe never
+       looked for at all. */
+    function probeSidecars(streamUrl) {
+        var stem = String(streamUrl || '').replace(/\.[a-z0-9]{2,4}(\?[^#]*)?$/i, '');
+        if (!stem || stem === streamUrl) return Promise.resolve([]);
+        _probeLog = [];
+
+        var plain = [];
+        for (var i = 0; i < PROBE_EXTS.length; i++) plain.push(stem + '.' + PROBE_EXTS[i]);
+
+        return probeAll(plain).then(function (found) {
+            if (found.length) return found;
+            var tagged = [];
+            for (var l = 0; l < PROBE_LANGS.length; l++) {
+                /* Only the two text formats worth a second round of requests. */
+                tagged.push(stem + '.' + PROBE_LANGS[l] + '.srt');
+                tagged.push(stem + '.' + PROBE_LANGS[l] + '.vtt');
+            }
+            return probeAll(tagged);
+        }).then(function (found) {
+            var out = [];
+            for (var j = 0; j < found.length; j++) {
+                out.push({ url: found[j], lang: guessLangFromUrl(found[j]), label: I18n.t('subs.file') });
+            }
+            return out;
+        });
+    }
+
     /* ── Reporting ────────────────────────────────────────────────────────────
        What the player shows instead of a bare "no subtitles". Every branch here
        names something the user can actually do next; a message that only states
@@ -535,6 +672,8 @@ window.Subs = (function () {
         LANG_NAMES: LANG_NAMES, langName: langName,
         parse: parse, fromVodInfo: fromVodInfo, fromEpisode: fromEpisode,
         describePayload: describePayload, rawSample: rawSample,
+        probeSidecars: probeSidecars, probeLog: probeLog,
+        looksLikeSubtitle: looksLikeSubtitle,
         describe: describe, recordDiag: recordDiag, updateDiag: updateDiag,
         toVtt: toVtt
     };
