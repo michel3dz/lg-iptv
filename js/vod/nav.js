@@ -269,8 +269,27 @@ window.addEventListener('keydown', function (e) {
     if (!elDetail.hidden) {
         if (kc === KEY.BACK) { closeDetail(); return; }
         var di = detailItems();
-        if (kc === KEY.DOWN) { detailFocus = Math.min(di.length - 1, detailFocus + 1); paintDetailFocus(); }
-        else if (kc === KEY.UP) { if (detailFocus === 0) { closeDetail(); } else { detailFocus--; paintDetailFocus(); } }
+        /* The season tabs are one row: UP/DOWN step over the whole row (to the
+           episodes, or back to the buttons) and LEFT/RIGHT move along it.
+           Stepping through every tab with DOWN looked frozen on long series,
+           and OK on a tab only switches season, so nothing ever played. */
+        var tabsAll = Array.prototype.slice.call(document.querySelectorAll('#vod-season-tabs .vod-season-tab'));
+        var curEl = di[detailFocus];
+        var onTab = !!(curEl && curEl.classList.contains('vod-season-tab'));
+        var activeTab = document.querySelector('#vod-season-tabs .vod-season-tab.active') || tabsAll[0];
+        var firstEp = document.querySelector('#vod-episode-list .vod-ep-row');
+        if (kc === KEY.DOWN) {
+            var nextEl = onTab ? firstEp : di[detailFocus + 1];
+            if (nextEl && nextEl.classList.contains('vod-season-tab') && activeTab) nextEl = activeTab;
+            if (nextEl) { detailFocus = di.indexOf(nextEl); paintDetailFocus(); }
+        }
+        else if (kc === KEY.UP) {
+            if (detailFocus === 0) { closeDetail(); return; }
+            var prevEl = onTab ? di[di.indexOf(tabsAll[0]) - 1] : di[detailFocus - 1];
+            if (prevEl && prevEl.classList.contains('vod-season-tab') && activeTab) prevEl = activeTab;
+            if (prevEl) { detailFocus = di.indexOf(prevEl); paintDetailFocus(); }
+            else { closeDetail(); }
+        }
         else if (kc === KEY.LEFT || kc === KEY.RIGHT) {
             // move between season tabs if focused on one
             var cur = di[detailFocus];
