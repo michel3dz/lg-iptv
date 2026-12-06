@@ -393,13 +393,33 @@ function transform(nodes, vars, autos) {
     return out;
 }
 
+/* Output is minified by default: the TV parses every byte on each page load,
+   and webOS 3 runs on a slow CPU. `node tools/build-css.js --pretty` writes
+   the indented form for reading the generated rules. */
+var PRETTY = process.argv.indexOf('--pretty') !== -1;
+
+function oneLine(s) { return String(s).replace(/\s*\n\s*/g, ' '); }
+
 function serialiseDecls(decls, indent) {
+    if (!PRETTY) {
+        return decls.map(function (d) {
+            return d.prop + ':' + oneLine(d.value) + (d.important ? '!important' : '');
+        }).join(';');
+    }
     return decls.map(function (d) {
         return indent + d.prop + ': ' + d.value + (d.important ? ' !important' : '') + ';';
     }).join('\n');
 }
 
 function serialise(nodes, indent) {
+    if (!PRETTY) {
+        return nodes.map(function (n) {
+            if (n.type === 'stmt') return oneLine(n.text) + ';';
+            if (n.type === 'rule') return oneLine(n.selector) + '{' + serialiseDecls(n.decls) + '}';
+            if (n.type === 'atdecl') return oneLine(n.prelude) + '{' + serialiseDecls(n.decls) + '}';
+            return oneLine(n.prelude) + '{' + serialise(n.children) + '}';
+        }).join('\n');
+    }
     indent = indent || '';
     var inner = indent + '    ';
     return nodes.map(function (n) {

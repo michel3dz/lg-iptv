@@ -10,3 +10,4 @@ output/
 # Local-only dev cruft (never part of a webOS app)
 .venv/
 .claude/
+/build/

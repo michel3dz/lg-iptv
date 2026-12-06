@@ -152,3 +152,8 @@
 .home-tile-small.tile-settings.tv-focus-visible {
     box-shadow: 0 0 0 4px var(--gold-dim);
 }
+
+/* Chromium 38 (webOS 3.x) has no `min-width: auto` on flex items: next to the
+   two flex-shrink:0 main tiles the small-tile column shrank to 0px wide and
+   Catch-up / Settings disappeared from the home screen. */
+.home-tile-col { flex-shrink: 0; }

@@ -9,11 +9,11 @@
   "packages": [
     {
       "id": "com.sharktie.iptv",
-      "title": "IPTV player",
-      "iconUri": "https://raw.githubusercontent.com/sharktie/lg-iptv/main/icon.png",
-      "manifestUrl": "https://github.com/sharktie/lg-iptv/releases/latest/download/manifest.json",
+      "title": "IPTV player (webOS 3 fix)",
+      "iconUri": "https://raw.githubusercontent.com/michel3dz/lg-iptv/main/icon.png",
+      "manifestUrl": "https://github.com/michel3dz/lg-iptv/releases/latest/download/manifest.json",
       "pool": "main",
-      "shortDescription": "IPTV player for webOS."
+      "shortDescription": "IPTV player for webOS, with fixes for webOS 3.x (e.g. LG UJ6565)."
     }
   ]
 }

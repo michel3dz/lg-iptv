@@ -60,10 +60,12 @@ jobs:
           sed -i "s|rimraf = require('rimraf'),|rimraf = (p, cb) => require('rimraf').rimraf(p).then(() => cb(), cb),|" "$PACKAGE_JS"
           echo "Patched: $(grep 'rimraf =' $PACKAGE_JS | head -1)"
 
-      # .packageignore excludes node_modules/, .babelrc etc.
+      # Package only the runtime files. ares-package ignores .packageignore, so
+      # packaging "." shipped node_modules and .git to the TV (~35 MB vs ~1 MB).
       - name: Package IPK
         run: |
-          ares-package --no-minify . --outdir ./output
+          node tools/stage-app.js
+          ares-package --no-minify build/app --outdir ./output
 
       # Compute SHA256 and generate manifest.json
       - name: Generate manifest.json

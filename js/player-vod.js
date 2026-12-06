@@ -510,7 +510,7 @@
            the only thing on the menu that can actually produce a subtitle, and
            it used to be hidden behind a key the user had not registered for. */
         if (searchProviders().length) {
-            subsOptions.push({ kind: 'action', label: '🔍  Search online…', action: 'os', sep: true });
+            subsOptions.push({ kind: 'action', label: 'Search online…', action: 'os', sep: true });
             /* Assrt indexes Chinese subtitles densely and English ones sparsely,
                so on an English title the free provider alone often disappoints.
                Say so HERE rather than letting the user conclude search is

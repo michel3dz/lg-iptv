@@ -47,6 +47,28 @@ body {
     font-size: 1.375rem;
 }
 
+/* `hidden` must always win: an id rule with `display: flex` otherwise beats the
+   UA's [hidden] style, and the element stays on screen (Catch-up showed its
+   empty day-tab bar behind the placeholder this way). */
+[hidden] { display: none !important; }
+
+/* ── Icons ───────────────────────────────────────────────────────────────────
+   Inline SVG, never emoji: webOS 3.x ships no emoji font, so 📺 🎬 ⚙ and
+   friends rendered as empty boxes there. 1em square, so an icon takes the
+   font-size and colour of whatever it sits in, exactly like the glyph did. */
+.ico {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    vertical-align: -0.125em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    overflow: visible;
+}
+
 *:focus:not(:focus-visible) { outline: none; }
 *:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 

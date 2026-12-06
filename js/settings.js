@@ -1190,8 +1190,8 @@
     });
 
     /* ── Updates panel (replaces the old auto-updater modal) ───────────────── */
-    var UPD_MANIFEST   = 'https://github.com/sharktie/lg-iptv/releases/latest/download/manifest.json';
-    var UPD_FALLBACK   = 'https://raw.githubusercontent.com/sharktie/lg-iptv/main/manifest.json';
+    var UPD_MANIFEST   = 'https://github.com/michel3dz/lg-iptv/releases/latest/download/manifest.json';
+    var UPD_FALLBACK   = 'https://raw.githubusercontent.com/michel3dz/lg-iptv/main/manifest.json';
     var UPD_APP_ID     = 'com.sharktie.iptv';
     var _localVer = null, _pendingIpk = null;
 

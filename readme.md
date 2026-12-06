@@ -1,6 +1,32 @@
 # LG-IPTV
 A fast, lightweight IPTV player built for webOS TVs by LG.
 
+> **This is a fork of [sharktie/lg-iptv](https://github.com/sharktie/lg-iptv)**
+> with fixes for **webOS 3.x** TVs (Chromium 38), tested against the
+> **LG 49UJ6565** (webOS 3.5). All credit for the app goes to the original
+> author. Releases here are built from this fork's `main`.
+>
+> **What this fork changes**
+> - **Settings rendered as a bare tab strip on webOS 3** — the profile editor
+>   and every panel collapsed to 0 px, so no profile could be created. Old
+>   flexbox has no `min-height/min-width: auto`; the modal now has an explicit
+>   height and column children no longer shrink or overlap.
+> - **Home screen hid Catch-up and Settings** — the small-tile column shrank
+>   to 0 px wide on Chromium 38.
+> - **Emoji icons showed as empty boxes** — webOS 3 has no emoji font; all UI
+>   icons are now inline SVG.
+> - **`[hidden]` elements stayed visible** where an id rule set `display`
+>   (Catch-up showed an empty day-tab bar behind its placeholder).
+> - **~35x smaller install** — the official `.ipk` shipped `node_modules`
+>   (Babel) and the `.git` history to the TV (~35 MB installed). Only runtime
+>   files are packaged now (~1 MB), and the shipped JS/CSS is compacted.
+> - In-app updates and the Homebrew repo point at this fork, so the TV is not
+>   "updated" back to a build without the fixes.
+>
+> 🇧🇷 *Fork com correções para TVs LG webOS 3.x (testado na 49UJ6565): a tela
+> de Settings/perfis não aparecia, a Home escondia Catch-up/Settings e os
+> ícones viravam quadrados. O `.ipk` também ficou ~35x menor.*
+
 ## Features
 - Fast and lightweight IPTV client for webOS
 - Supports M3U playlists and Xtream Codes API
@@ -18,7 +44,7 @@ A fast, lightweight IPTV player built for webOS TVs by LG.
 
 Add the repository:
 ```
-https://raw.githubusercontent.com/sharktie/lg-iptv/main/webosbrew/index.json
+https://raw.githubusercontent.com/michel3dz/lg-iptv/main/webosbrew/index.json
 ```
 Install the app
 
@@ -28,7 +54,7 @@ Install the app
 ### Option 2 — Manual Installation (Dev Mode)
 
 1. Download the latest `.ipk` file:  
-   https://github.com/sharktie/lg-iptv/releases/latest
+   https://github.com/michel3dz/lg-iptv/releases/latest
 2. Enable Developer Mode on your LG TV.
 3. Install webOS Dev Manager on your computer:  
    https://github.com/webosbrew/dev-manager-desktop
@@ -73,7 +99,12 @@ load `dist/`, never the sources directly.
 ```bash
 npm ci
 npm run build      # Babel js/ → dist/js, then assets/*.css → dist/css
+node tools/stage-app.js   # copies only the runtime files into build/app
 ```
+
+The `.ipk` is packaged from `build/app` (`ares-package --no-minify build/app`),
+never from the repo root: `ares-package` does not read any ignore file, so the
+root would ship `node_modules` and `.git` to the TV.
 
 `tools/build-css.js` is what makes the stylesheets work on old TVs: every
 declaration that uses `var(--…)` gets a resolved copy in front of it (webOS 3
@@ -112,9 +143,15 @@ comments in the HTML say which.
   block in `assets/player.css`.
 - **There is no console on a retail TV.** Anything worth debugging is reported
   in Settings → Diagnostics instead.
+- **Chromium 38 flexbox has no `min-height/min-width: auto`.** Flex items shrink
+  below their content instead of overflowing, and a `flex: 1` item in a column
+  with no definite height collapses to 0 px. Give scrolling containers a real
+  height and pin `flex-shrink: 0` on their children.
+- **No emoji font on webOS 3.** Use the inline SVG `.ico` icons (see
+  `assets/base.css`), never emoji, for anything visible.
 
 ## Repository
-https://github.com/sharktie/lg-iptv
+https://github.com/michel3dz/lg-iptv (fork of https://github.com/sharktie/lg-iptv)
 
 ## Community / Support
 Discord: https://discord.gg/2UmPGtWcMX

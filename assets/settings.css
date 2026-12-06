@@ -50,6 +50,11 @@
        clipped off-screen). max-width/max-height are equivalent and universal. */
     width: 94vw;
     max-width: 61.25rem;
+    /* Explicit height, not just max-height: on Chromium 38/39 (webOS 3.x) a
+       column flex container with only max-height gives its `flex: 1` +
+       `overflow: hidden` children a height of 0, so the whole settings body
+       (profiles, every panel) collapsed and only the tab strip was visible. */
+    height: 92vh;
     max-height: 92vh;
     background: var(--bg2, #111218);
     border: 1px solid rgba(255,255,255,0.07);
@@ -854,3 +859,33 @@
     box-shadow: 0 0 0 3px rgba(229,0,30,0.5);
     outline: none;
 }
+
+/* ── Chromium < 44 (webOS 3.x): no `min-height: auto` on flex items ─────────
+   Old engines let the children of a column flex container shrink below their
+   content height instead of overflowing, so inside the scrolling panels the
+   fields were squashed on top of each other (inputs over labels, "Save &
+   Connect" over the EPG fields). Pinning flex-shrink to 0 restores normal
+   overflow + scrolling. The ID rules that deliberately flex (#profiles-layout,
+   #editor-empty) are more specific and keep their own `flex`. */
+.settings-panel > *,
+#profiles-sidebar > *,
+#profiles-list > *,
+#profile-editor > *,
+#editor-form > *,
+#url-section > *,
+#url-list > *,
+#editor-actions > *,
+.field-group > *,
+.cache-actions > *,
+.cache-info > *,
+.diag-block > *,
+#remote-qr-inner > * {
+    flex-shrink: 0;
+}
+#profiles-list { min-height: 0; }
+/* `.field-group { flex: 1 }` is meant for side-by-side fields (.field-row).
+   In a column (a panel, the editor form) a 0 flex-basis collapses the group
+   to 0px tall on Chromium 38 and its label/select spill over the next item.
+   Size by content there; keep the equal split only inside a row. */
+.field-group { flex: 0 0 auto; }
+.field-row > .field-group { flex: 1; }
