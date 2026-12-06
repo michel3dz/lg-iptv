@@ -76,7 +76,7 @@ function renderCategories(categories) {
     favSection.className = "cat-section"; favSection.id = "cat-section-favs";
     const favHdr = document.createElement("button");
     favHdr.className = "cat-section-hdr fav-section-hdr"; favHdr.id = "fav-section-hdr";
-    favHdr.innerHTML = `<span class="section-star">★</span><span class="section-label">Favourites</span><span class="section-chevron">▾</span>`;
+    favHdr.innerHTML = `<span class="section-star">★</span><span class="section-label">${I18n.t("common.favourites")}</span><span class="section-chevron">▾</span>`;
     favHdr.onclick = () => {
         const isOpen = favSection.classList.toggle("open");
         if (isOpen) { activeCategory = "favs"; activeFavGroup = "all"; updateSidebarActive(); applyFilters(); }
@@ -87,19 +87,19 @@ function renderCategories(categories) {
     container.appendChild(favSection);
 
     const allBtn = document.createElement("button");
-    allBtn.className = "cat-btn"; allBtn.dataset.catId = "all"; allBtn.textContent = "All";
+    allBtn.className = "cat-btn"; allBtn.dataset.catId = "all"; allBtn.textContent = I18n.t('common.all');
     allBtn.onclick = () => { activeCategory = "all"; activeFavGroup = "all"; updateSidebarActive(); applyFilters(); };
     container.appendChild(allBtn);
 
     const visibleCats = categories.filter(cat => !_hiddenCatsLive.has(String(cat.category_id)));
-    _categoryNames = new Map(categories.map(c => [String(c.category_id), c.category_name || "Unnamed"]));
+    _categoryNames = new Map(categories.map(c => [String(c.category_id), c.category_name || I18n.t('common.unnamed')]));
 
     if (visibleCats.length) {
         const catSection = document.createElement("div");
         catSection.className = "cat-section"; catSection.id = "cat-section-cats";
         const catHdr = document.createElement("button");
         catHdr.className = "cat-section-hdr";
-        catHdr.innerHTML = `<span class="section-label">Categories</span><span class="section-chevron">▾</span>`;
+        catHdr.innerHTML = `<span class="section-label">${I18n.t("common.categories")}</span><span class="section-chevron">▾</span>`;
         catHdr.onclick = () => catSection.classList.toggle("open");
         const catList = document.createElement("div");
         catList.className = "cat-section-list";
@@ -128,7 +128,7 @@ function makeCategoryRow(cat, catSection) {
 
     const btn = document.createElement("button");
     btn.className = "cat-btn cat-sub-btn"; btn.dataset.catId = id;
-    btn.textContent = cat.category_name || "Unnamed";
+    btn.textContent = cat.category_name || I18n.t('common.unnamed');
     btn.onclick = () => {
         activeCategory = id; activeFavGroup = "all";
         catSection.classList.add("open");
@@ -139,8 +139,8 @@ function makeCategoryRow(cat, catSection) {
     star.className = "cat-star-btn" + (Favourites.isCategory("live", id) ? " active" : "");
     star.dataset.catId = id;
     star.textContent = "★";
-    star.title = "Add this whole category to Favourites";
-    star.setAttribute("aria-label", "Favourite category " + (cat.category_name || ""));
+    star.title = I18n.t('livetv.fav_category_add');
+    star.setAttribute("aria-label", I18n.t('livetv.fav_category_aria', { name: cat.category_name || '' }));
     star.onclick = e => { e.stopPropagation(); toggleFavCategory(id); };
 
     row.appendChild(btn);
@@ -174,7 +174,7 @@ function renderFavSectionList() {
         btn.onclick = () => { activeCategory = "favs"; activeFavGroup = groupId; document.getElementById("cat-section-favs")?.classList.add("open"); updateSidebarActive(); applyFilters(); };
         list.appendChild(btn); return btn;
     };
-    mkItem("All", "all");
+    mkItem(I18n.t('common.all'), "all");
 
     favGroupsList().forEach(g => {
         const btn = mkItem(g.name, g.id);
@@ -190,7 +190,7 @@ function renderFavSectionList() {
     if (favCats.length) {
         const head = document.createElement("div");
         head.className = "fav-cat-header";
-        head.textContent = "Categories";
+        head.textContent = I18n.t('common.categories');
         list.appendChild(head);
 
         favCats.forEach(catId => {
@@ -202,7 +202,7 @@ function renderFavSectionList() {
             const btn = document.createElement("button");
             btn.className = "cat-sub-btn fav-cat-item" + (isActive ? " active" : "");
             btn.dataset.favGroup = key;
-            btn.textContent = _categoryNames.get(String(catId)) || ("Category " + catId);
+            btn.textContent = _categoryNames.get(String(catId)) || I18n.t('livetv.category_n', { id: catId });
             btn.onclick = () => {
                 activeCategory = "favs"; activeFavGroup = key;
                 document.getElementById("cat-section-favs")?.classList.add("open");
@@ -213,7 +213,7 @@ function renderFavSectionList() {
             star.className = "cat-star-btn active";
             star.dataset.catId = String(catId);
             star.textContent = "★";
-            star.title = "Remove this category from Favourites";
+            star.title = I18n.t('livetv.fav_category_remove');
             star.onclick = e => {
                 e.stopPropagation();
                 if (activeFavGroup === key) activeFavGroup = "all";
@@ -227,7 +227,7 @@ function renderFavSectionList() {
     }
 
     const addBtn = document.createElement("button");
-    addBtn.className = "cat-add-grp-btn"; addBtn.textContent = "+ New Group";
+    addBtn.className = "cat-add-grp-btn"; addBtn.textContent = I18n.t('livetv.new_group_btn');
     addBtn.onclick = () => promptNewGroup();
     list.appendChild(addBtn);
 }
@@ -236,10 +236,10 @@ function renderFavSectionList() {
 // ── Group context menu ────────────────────────────────────────────────────────
 
 function promptNewGroup() {
-    showInputModal("New Favourite Group", "Group name", "", name => { if (!name) return; createFavGroup(name); renderFavSectionList(); });
+    showInputModal(I18n.t('livetv.new_group_title'), I18n.t('livetv.group_name'), "", name => { if (!name) return; createFavGroup(name); renderFavSectionList(); });
 }
 function promptRenameGroup(id, currentName) {
-    showInputModal("Rename Group", "Group name", currentName, name => { if (!name) return; renameFavGroup(id, name); renderFavSectionList(); });
+    showInputModal(I18n.t('livetv.rename_group_title'), I18n.t('livetv.group_name'), currentName, name => { if (!name) return; renameFavGroup(id, name); renderFavSectionList(); });
 }
 
 function showGroupContextMenu(e, gid) {
@@ -251,8 +251,8 @@ function showGroupContextMenu(e, gid) {
         item.className = "ctx-item" + (danger ? " ctx-danger" : ""); item.textContent = text;
         item.onclick = () => { closeContextMenus(); fn(); }; menu.appendChild(item);
     };
-    mkItem("Rename", false, () => { const g = Favourites.findGroup(gid); if (g) promptRenameGroup(gid, g.name); });
-    mkItem("Delete Group", true, () => { if (confirm("Delete this group? Channels stay in Favourites.")) { deleteFavGroup(gid); renderFavSectionList(); applyFilters(); } });
+    mkItem(I18n.t('livetv.rename'), false, () => { const g = Favourites.findGroup(gid); if (g) promptRenameGroup(gid, g.name); });
+    mkItem(I18n.t('livetv.delete_group'), true, () => { if (confirm(I18n.t('livetv.delete_group_confirm'))) { deleteFavGroup(gid); renderFavSectionList(); applyFilters(); } });
     document.body.appendChild(menu);
     _ctxMenuIndex = 0;
     const items = Array.from(menu.querySelectorAll(".ctx-item"));
@@ -274,7 +274,7 @@ function showAssignPanel(e, sid, anchorEl) {
     _assignHistoryPushed = true;
     const panel = document.createElement("div");
     panel.className = "assign-panel";
-    const title = document.createElement("div"); title.className = "assign-title"; title.textContent = "Add to group";
+    const title = document.createElement("div"); title.className = "assign-title"; title.textContent = I18n.t('livetv.add_to_group');
     panel.appendChild(title);
     favGroupsList().forEach(g => {
         const row = document.createElement("label"); row.className = "assign-row";
@@ -283,7 +283,7 @@ function showAssignPanel(e, sid, anchorEl) {
         const span = document.createElement("span"); span.textContent = g.name;
         row.appendChild(cb); row.appendChild(span); panel.appendChild(row);
     });
-    const newBtn = document.createElement("button"); newBtn.className = "assign-new-btn"; newBtn.textContent = "+ New Group";
+    const newBtn = document.createElement("button"); newBtn.className = "assign-new-btn"; newBtn.textContent = I18n.t('livetv.new_group_btn');
     newBtn.onclick = () => { closeAssignPanels(true); promptNewGroup(); };
     panel.appendChild(newBtn);
     const rect = anchorEl.getBoundingClientRect();
@@ -319,7 +319,7 @@ function showInputModal(heading, label, value, callback) {
     const h       = document.createElement("div"); h.className = "modal-heading"; h.textContent = heading;
     const inp     = document.createElement("input"); inp.className = "modal-input"; inp.type = "text"; inp.value = value; inp.placeholder = label;
     const btns    = document.createElement("div"); btns.className = "modal-btns";
-    const cancel  = document.createElement("button"); cancel.className = "modal-btn"; cancel.textContent = "Cancel"; cancel.onclick = () => overlay.remove();
+    const cancel  = document.createElement("button"); cancel.className = "modal-btn"; cancel.textContent = I18n.t('common.cancel'); cancel.onclick = () => overlay.remove();
     const ok      = document.createElement("button"); ok.className = "modal-btn modal-btn-ok"; ok.textContent = "OK"; ok.onclick = () => { overlay.remove(); callback(inp.value.trim()); };
     inp.onkeydown = e => {
         if (e.key === "Enter")  { e.preventDefault(); ok.click(); }

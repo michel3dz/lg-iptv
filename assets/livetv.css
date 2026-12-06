@@ -481,5 +481,9 @@
    html.ui-large is set by assets/boot.js; the default 125% layout is untouched. */
 html.ui-large #epg-panel { flex-wrap: wrap; align-content: flex-start; }
 html.ui-large #epg-now-block,
-html.ui-large #epg-next-block { flex: 1 1 100%; flex-wrap: wrap; }
-html.ui-large #epg-panel .epg-content { flex: 1 1 8rem; }
+html.ui-large #epg-next-block { flex: 1 1 100%; }
+/* At any size: when a block is too narrow for badge + text side by side (a
+   long translation like "A SEGUIR" at 125%), the text drops under the badge
+   instead of being squeezed to nothing. */
+.epg-block { flex-wrap: wrap; }
+#epg-panel .epg-content { flex: 1 1 8rem; }

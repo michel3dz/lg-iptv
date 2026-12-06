@@ -22,18 +22,27 @@ var railObserver = ('IntersectionObserver' in window)
     : null;
 
 /* The IntersectionObserver stand-in for webOS 3/4: fill any rail within a
-   screen of the visible area. Called on scroll and after the focus moves, so
-   the D-pad (which scrolls by focusing) and the pointer both reach it. */
-var RAIL_NEAR_PX = 900;
+   screen of the visible area, and EMPTY any rail more than two screens away.
+   Called on scroll, so the D-pad (which scrolls by focusing) and the pointer
+   both reach it.
+
+   It used to only ever fill. Scrolling down a long panel therefore kept
+   every rail it had passed — a dozen decoded posters each, never released —
+   until webOS ran out of memory and restarted the app ("restarting the app
+   to free up memory"). The observer path above has always unloaded; this
+   one now does too. */
+var RAIL_NEAR_PX = 900, RAIL_FAR_PX = 2200;
 function loadRailsNearView() {
     if (railObserver) return;
     var box = elRails.getBoundingClientRect();
+    if (!box.height) return;                       // hidden behind the status screen
     var top = box.top - RAIL_NEAR_PX, bottom = box.bottom + RAIL_NEAR_PX;
+    var farTop = box.top - RAIL_FAR_PX, farBottom = box.bottom + RAIL_FAR_PX;
     var rails = railEls();
     for (var i = 0; i < rails.length; i++) {
         var r = rails[i].getBoundingClientRect();
-        if (r.bottom < top) continue;
-        if (r.top > bottom) break;
+        if (r.bottom < farTop || r.top > farBottom) { unloadRail(rails[i]); continue; }
+        if (r.bottom < top || r.top > bottom) continue;
         if (rails[i].dataset.loaded === '0') fillRail(rails[i]);
     }
 }
@@ -51,7 +60,7 @@ function unloadRail(rail) {
     if (rails[railIndex] === rail) return;          // never unload the focused rail
     var track = rail.querySelector('.vod-rail-track');
     if (track) {
-        if (imgObserver) track.querySelectorAll('img[data-src]').forEach(function (img) { imgObserver.unobserve(img); });
+        releaseCards(track);
         track.innerHTML = '';
     }
     rail.dataset.loaded = '0';
@@ -84,13 +93,19 @@ function fillRail(rail) {
     var ck = 'vod_content_' + Config.scope(cfg) + '_' + type + '_' + catId;
     var url = apiUrl('action=' + action + '&category_id=' + encodeURIComponent(catId));
 
+    /* A rail can be emptied (scrolled far away) and refilled while its
+       request is still out; only the newest fill may write cards. */
+    var seq = (+rail.dataset.seq || 0) + 1;
+    rail.dataset.seq = String(seq);
+
     // skeleton shimmer while loading
     for (var s = 0; s < 6; s++) { var sk = document.createElement('div'); sk.className = 'vod-card vod-skeleton'; track.appendChild(sk); }
 
     fetchCachedList(ck, url).then(function (data) {
-        track.innerHTML = '';
         var items = Array.isArray(data) ? data : [];
         if (!items.length) { rail.parentNode && rail.parentNode.removeChild(rail); return; }
+        if (rail.dataset.seq !== String(seq) || rail.dataset.loaded !== '1') return;
+        track.innerHTML = '';
         var n = Math.min(items.length, RAIL_CAP);
         var frag = document.createDocumentFragment();
         for (var i = 0; i < n; i++) frag.appendChild(makeCard(items[i], type));
@@ -110,13 +125,18 @@ function fillRail(rail) {
 }
 
 function renderRails() {
+    /* The old rails are going: release their posters, and stop observing
+       them — an observer keeps every target alive until told otherwise, so
+       each section switch or ★ toggle used to leak the whole previous set. */
+    if (railObserver) railObserver.disconnect();
+    releaseCards(elRails);
     elRails.innerHTML = '';
     railIndex = 0; cardIndex = 0;
 
     // Continue Watching first (never recycled)
     var cw = continueWatching();
     if (cw.length) {
-        var cwRail = makeRail('Continue Watching', '', '');
+        var cwRail = makeRail(I18n.t('common.continue_watching'), '', '');
         cwRail.dataset.loaded = '1';
         cwRail.dataset.keep = '1';
         var track = cwRail.querySelector('.vod-rail-track');
@@ -127,7 +147,7 @@ function renderRails() {
     // My List (saved titles, both types)
     var wl = loadWatchlist();
     if (wl.length) {
-        var wlRail = makeRail('My List', '', '');
+        var wlRail = makeRail(I18n.t('vod.my_list'), '', '');
         wlRail.dataset.loaded = '1';
         wlRail.dataset.keep = '1';
         var wtrack = wlRail.querySelector('.vod-rail-track');
@@ -156,7 +176,7 @@ function renderRails() {
 
     list.forEach(function (c, i) {
         var isFavCat = Favourites.isCategory(activeType, c.category_id);
-        var rail = makeRail((isFavCat ? '★  ' : '') + (c.category_name || 'Unnamed'),
+        var rail = makeRail((isFavCat ? '★  ' : '') + (c.category_name || I18n.t('common.unnamed')),
                             activeType, c.category_id);
         elRails.appendChild(rail);
         if (railObserver) railObserver.observe(rail);   // observer handles load + unload
@@ -169,7 +189,7 @@ function renderRails() {
         if (i < 3) fillRail(rail);
     });
 
-    if (!list.length && !cw.length) showStatus('Nothing here yet.', false);
+    if (!list.length && !cw.length) showStatus(I18n.t('vod.nothing_yet'), false);
     else hideStatus();
     loadRailsNearView();    /* no-op where IntersectionObserver does this job */
     renderSidebarCats();    /* keep the sidebar category list in sync */
@@ -190,7 +210,7 @@ function loadType(type) {
             t.classList.toggle('active', t.dataset.action === type);
     });
     if (cats[type]) { renderRails(); return; }
-    showStatus('Loading…', true);
+    showStatus(I18n.t('common.loading'), true);
     var action = type === 'series' ? 'get_series_categories' : 'get_vod_categories';
     var ck = (type === 'series' ? 'vod_cats_series_' : 'vod_cats_movie_') + Config.scope(cfg);
     fetchCached(ck, apiUrl('action=' + action)).then(function (data) {
@@ -198,6 +218,6 @@ function loadType(type) {
         renderRails();
     }).catch(function () {
         cats[type] = [];
-        showStatus('Could not load categories.', false);
+        showStatus(I18n.t('vod.categories_failed'), false);
     });
 }

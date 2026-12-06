@@ -108,3 +108,12 @@ body {
 .modal-btn-ok       { background: var(--gold-dim); border-color: var(--gold-dim); color: #fff; }
 .modal-btn-ok:hover { background: var(--gold); border-color: var(--gold); }
 .modal-btn.tv-focus-visible { outline: 3px solid var(--gold) !important; outline-offset: 2px !important; }
+
+/* Hindi: Chromium 38 (webOS 3) does not fall back to a Devanagari font on its
+   own, so the text came out as empty boxes. Scoped to the Hindi interface
+   (assets/i18n.js sets <html lang>) so every other language keeps its normal
+   face — these fonts also carry Latin glyphs and would otherwise take over.
+   !important because several panels set their own font stack by id. */
+html[lang="hi"] *:not(svg):not(path) {
+    font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Lohit Devanagari', 'LG Display', sans-serif !important;
+}

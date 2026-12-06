@@ -29,12 +29,12 @@ function setupPip() {
         </div>
         <div id="fs-osd-bottom">
             <div id="fs-osd-epg-row">
-                <span class="fs-osd-badge now">NOW</span>
+                <span class="fs-osd-badge now">${I18n.t("livetv.now")}</span>
                 <span id="fs-osd-now-title"></span>
                 <span id="fs-osd-now-time"></span>
             </div>
             <div id="fs-osd-epg-row2">
-                <span class="fs-osd-badge next">NEXT</span>
+                <span class="fs-osd-badge next">${I18n.t("livetv.next")}</span>
                 <span id="fs-osd-next-title"></span>
                 <span id="fs-osd-next-time"></span>
             </div>
@@ -69,7 +69,7 @@ function toggleFullscreen() {
     _fsActive = !_fsActive;
     document.body.classList.toggle("livetv-fs", _fsActive);
     const btn = document.getElementById("pip-fullscreen-btn");
-    if (btn) btn.title = _fsActive ? "Exit fullscreen" : "Fullscreen";
+    if (btn) btn.title = _fsActive ? I18n.t('pip.exit_fullscreen') : I18n.t('pip.fullscreen');
     if (_fsActive) {
         if (currentChannel) showOSD();
     } else {
@@ -134,7 +134,7 @@ function showOSD() {
             ? _vsChannels.findIndex(ch => String(ch.stream_id) === String(currentChannel.stream_id))
             : -1;
         if (chIdx >= 0) {
-            chNumEl.textContent = "CH " + (chIdx + 1);
+            chNumEl.textContent = I18n.t('livetv.ch_n', { n: chIdx + 1 });
             chNumEl.removeAttribute("hidden");
         } else {
             chNumEl.setAttribute("hidden", "");

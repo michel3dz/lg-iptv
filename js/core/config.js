@@ -47,7 +47,7 @@ window.Config = (function () {
         var legacyXtream = Store.get('iptv_custom_config', null);
         if (legacyXtream && legacyXtream.server_url) {
             list.push(normaliseProfile({
-                id: makeId(), name: 'Default', type: 'xtream',
+                id: makeId(), name: I18n.t('profile.default_name'), type: 'xtream',
                 username: legacyXtream.username || '',
                 password: legacyXtream.password || '',
                 server_urls: [legacyXtream.server_url],
@@ -58,7 +58,7 @@ window.Config = (function () {
         var legacyM3u = Store.get('iptv_m3u_config', null);
         if (legacyM3u && legacyM3u.playlist_url) {
             list.push(normaliseProfile({
-                id: makeId(), name: 'M3U Playlist', type: 'm3u',
+                id: makeId(), name: I18n.t('profile.m3u_name'), type: 'm3u',
                 playlist_url: legacyM3u.playlist_url
             }));
         }

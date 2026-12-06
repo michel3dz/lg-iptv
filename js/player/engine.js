@@ -178,17 +178,17 @@ class IPTVPlayer {
     _showError() {
         this._lastError = this._diag.slice();   // technical detail → GREEN overlay only
         const diagStr = this._diag.join(" ");
-        let hint = "This channel couldn’t be played right now.";
+        let hint = I18n.t('player.err_generic');
         if ((this._codecs && _isHevc(this._codecs.v)) || _isHevc(diagStr)) {
-            hint = "This may be a 4K/HEVC channel — press RED to try another player, or use the HD version.";
+            hint = I18n.t('player.err_hevc');
         } else if (this._codecs && _isDolby(this._codecs.a)) {
-            hint = "This channel uses Dolby audio — press RED to try another player, or use the HD version.";
+            hint = I18n.t('player.err_dolby');
         } else {
-            hint = "Press RED to try a different player.";
+            hint = I18n.t('player.err_try_red');
         }
         const el = this._msgTarget();
         if (el) {
-            el.innerHTML = '<div class="pm-title">Can’t play this channel</div><div class="pm-detail">' + _esc(hint) + "</div>";
+            el.innerHTML = '<div class="pm-title">' + _esc(I18n.t('player.cant_play')) + '</div><div class="pm-detail">' + _esc(hint) + "</div>";
             el.style.display = "flex";
         }
         if (typeof this.onError === "function") this.onError(hint);
@@ -373,7 +373,7 @@ class IPTVPlayer {
                 self._autoMuted = true;
                 self._play(gen, tok);
                 self._armUnmute();
-                self._flash("Press OK for sound", 5000);
+                self._flash(I18n.t('player.press_ok_sound'), 5000);
             } else if (name && name !== "AbortError") {
                 self._diag.push("play() refused: " + name);
             }
@@ -434,7 +434,7 @@ class IPTVPlayer {
         this._clearWatchdog();
         this._resetVideo();
         this.video.style.display = "block";
-        this._msg("Loading…");
+        this._msg(I18n.t('common.loading'));
 
         this._diag   = [];
         this._codecs = null;
@@ -551,7 +551,7 @@ class IPTVPlayer {
         }
         if (this._playingSince && Date.now() - this._playingSince > 5000) {
             this._diag.push("reconnect " + this._activeEngine);
-            this._msg("Reconnecting…");
+            this._msg(I18n.t('player.reconnecting'));
             const self = this, tok = this._tok;
             setTimeout(function () {
                 if (gen === self._gen && tok === self._tok) self._runAttempt(gen);
@@ -578,8 +578,8 @@ class IPTVPlayer {
         // means switching the setting to that mode later picks up a choice the
         // user already made, rather than starting from nothing.
         try { localStorage.setItem(PLAYER_LAST_KEY, picked.kind); } catch (_) {}
-        this._flash("Player: " + picked.label);
-        this._msg("Loading…");
+        this._flash(I18n.t('player.engine', { name: picked.label }));
+        this._msg(I18n.t('common.loading'));
         this._resetVideo();
         this.video.style.display = "block";
         this._runAttempt(gen);
@@ -752,7 +752,7 @@ class IPTVPlayer {
         this._diag.push(note);
         _logPlaybackEvent(note + (this._contentKey ? "  [" + this._contentKey + "]" : ""));
 
-        this._msg("Reconnecting…");
+        this._msg(I18n.t('player.reconnecting'));
         this._attemptIdx = target;
         const self = this, tok = this._tok;
         setTimeout(function () {
@@ -895,24 +895,24 @@ class IPTVPlayer {
        the native path, since the pipeline needs a moment to react). */
     setAudioTrack(track, done) {
         done = done || function () {};
-        if (!track) { done(false, "No track selected."); return false; }
+        if (!track) { done(false, I18n.t('audio.no_track')); return false; }
 
         if (track.src === "hls" && this.hls) {
             try {
                 this.hls.audioTrack = track.id;
                 done(true, "");
                 return true;
-            } catch (_) { done(false, "Could not switch audio track."); return false; }
+            } catch (_) { done(false, I18n.t('audio.switch_failed')); return false; }
         }
 
         const at = this.video.audioTracks;
-        if (track.src !== "native" || !at || !at.length) { done(false, "No audio tracks available."); return false; }
+        if (track.src !== "native" || !at || !at.length) { done(false, I18n.t('audio.none')); return false; }
 
         // Exactly one track may be enabled; disable the rest so engines that
         // allow multiple don't end up mixing two languages together.
         try {
             for (let i = 0; i < at.length; i++) at[i].enabled = (i === track.id);
-        } catch (_) { done(false, "This TV refused the audio track change."); return false; }
+        } catch (_) { done(false, I18n.t('audio.refused')); return false; }
 
         const self = this;
         setTimeout(function () {
@@ -944,8 +944,8 @@ class IPTVPlayer {
         // decoder won't — worth pointing at when the native path refuses.
         const hasHlsTier = (this._attempts || []).some(function (a) { return a.kind === "hls"; });
         return hasHlsTier
-            ? "This TV ignored the audio track change. Press RED to switch to the HLS player, which changes tracks in software."
-            : "This TV ignored the audio track change for this file.";
+            ? I18n.t('audio.ignored_hls')
+            : I18n.t('audio.ignored');
     }
 
     _hasNativeAudioTracks() {
@@ -960,14 +960,13 @@ class IPTVPlayer {
     // Why the audio list may be empty — surfaced in the menu so the user isn't
     // left wondering whether the app is broken or the file is single-track.
     audioUnavailableReason() {
-        if (this.hls) return "This stream declares only one audio track.";
+        if (this.hls) return I18n.t('audio.one_stream');
         if (!this._hasNativeAudioTracks()) {
             return this._hasTier("hls")
-                ? "This TV can't list audio tracks for direct files — the decoder keeps them to itself. " +
-                  "Press RED to switch to the HLS player, which reads them in software."
-                : "This TV can't list audio tracks for direct files.";
+                ? I18n.t('audio.cant_list_hls')
+                : I18n.t('audio.cant_list');
         }
-        return "This file has only one audio track.";
+        return I18n.t('audio.one_file');
     }
 
     // ── Subtitles ───────────────────────────────────────────────────────────────
@@ -1272,7 +1271,7 @@ class IPTVPlayer {
             const inline = s && typeof s.text === "string" && s.text ? s.text : "";
             if (!inline && (!url || typeof url !== "string")) return;
             const lang  = (s && (s.lang || s.language)) || "";
-            const label = (s && s.label) || _langName(lang) || "Subtitles";
+            const label = (s && s.label) || _langName(lang) || I18n.t('player.menu_subs');
             const body  = inline
                 ? Promise.resolve(inline)
                 : Net.text(url, { timeout: 15000 });
@@ -1348,9 +1347,9 @@ class IPTVPlayer {
             });
         }
         if (this._extSubsRequested && this._extSubsFailed >= this._extSubsRequested) {
-            return "Subtitle files were listed for this title but couldn't be downloaded.";
+            return I18n.t('subs.listed_failed');
         }
-        return "No subtitles found for this title.";
+        return I18n.t('subs.none_for_title');
     }
 
     tryLowestQuality() {
@@ -1361,7 +1360,7 @@ class IPTVPlayer {
         const key = this._contentKey;
         this.play(this._urls, { key: key });
         this._lowQuality = true;
-        this._flash("Lowest quality");
+        this._flash(I18n.t('player.lowest_quality'));
     }
 
     /* hls.js is ~400 KB and only needed when a stream reaches the HLS tier, so

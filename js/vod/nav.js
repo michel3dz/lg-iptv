@@ -10,8 +10,9 @@
 /* ── D-pad navigation ────────────────────────────────────────────── */
 var KEY = { UP: 38, DOWN: 40, LEFT: 37, RIGHT: 39, ENTER: 13, BACK: 461 };
 var zone = 'rails', prevZone = 'rails';
-var sidebarIndex = 1;                // 0 search, 1 movies, 2 series, 3 settings
+var sidebarIndex = 1;                // index into sidebarItems() (only what is shown)
 var sidebarSub   = 'item';           // 'item' | 'star' — see sidebarStarFor()
+var sidebarMode  = 'nav';            // 'nav' sections | 'cats' category list
 var railIndex = 0, cardIndex = 0;
 var detailFocus = 0;
 var searchFocus = 0;
@@ -25,7 +26,9 @@ function clearRings() {
 /* ── Sidebar (collapsible left nav + categories) ─────────────────── */
 function sidebarEl() { return document.getElementById('vod-sidebar'); }
 function navItems()  { return Array.prototype.slice.call(document.querySelectorAll('#vod-sidebar .vod-nav-item')); }
-/* Focusable sidebar items = top sections + (when expanded) categories. */
+/* Focusable sidebar items = whichever menu is showing: the sections, or (in
+   'cats' mode) the categories. The other one is display:none and so drops
+   out on offsetParent. */
 function sidebarItems() {
     return Array.prototype.slice.call(document.querySelectorAll('#vod-sidebar .vod-nav-item, #vod-sidebar .vod-cat-item'))
         .filter(function (el) { return el.offsetParent !== null; });
@@ -41,10 +44,23 @@ function renderSidebarCats() {
     var list = (cats[activeType] || []).filter(function (c) {
         return !hidden[activeType].has(String(c.category_id));
     });
-    if (!list.length) return;
+    /* No categories → no "Categories" entry to open an empty list with. */
+    var catsBtn = document.querySelector('#vod-sidebar .vod-nav-item[data-action="categories"]');
+    if (catsBtn) catsBtn.hidden = !list.length;
+    if (!list.length) {
+        if (sidebarMode === 'cats') { setSidebarMode('nav'); if (zone === 'sidebar') paintSidebarFocus(); }
+        return;
+    }
+    /* Header doubles as the way back to the sections for the pointer; on
+       the D-pad that is LEFT or BACK. */
     var head = document.createElement('div');
     head.className = 'vod-cat-header';
-    head.textContent = 'Categories';
+    head.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+    var headTx = document.createElement('span');
+    headTx.textContent = I18n.t('common.categories') + ' · ' +
+                         I18n.t(activeType === 'series' ? 'vod.series' : 'vod.movies');
+    head.appendChild(headTx);
+    head.addEventListener('click', function () { showSidebarNav(); });
     wrap.appendChild(head);
 
     var favIds = Favourites.categories(activeType);
@@ -65,14 +81,14 @@ function renderSidebarCats() {
         var b = document.createElement('button');
         b.className = 'vod-cat-item';
         b.dataset.catId = c.category_id;
-        b.textContent = c.category_name || 'Unnamed';
+        b.textContent = c.category_name || I18n.t('common.unnamed');
         b.addEventListener('click', function () { jumpToCategory(c.category_id); });
 
         var star = document.createElement('button');
         star.className = 'vod-cat-star' + (Favourites.isCategory(activeType, id) ? ' active' : '');
         star.dataset.catId = id;
         star.textContent = '★';
-        star.title = 'Pin this category to the top';
+        star.title = I18n.t('vod.pin_category');
         star.addEventListener('click', function (e) {
             e.stopPropagation();
             Favourites.toggleCategory(activeType, id);
@@ -105,14 +121,57 @@ function jumpToCategory(catId) {
     if (target) { try { target.scrollIntoView({ block: 'start' }); } catch (e) {} }
 }
 
+function setSidebarMode(mode) {
+    sidebarMode = mode;
+    sidebarEl().classList.toggle('show-cats', mode === 'cats');
+}
+/* Position of a section in the list as it is shown right now — the
+   Categories entry can be hidden, so fixed indexes would be off by one. */
+function navIndexOf(action) {
+    var items = sidebarItems();
+    for (var i = 0; i < items.length; i++) if (items[i].dataset.action === action) return i;
+    return 0;
+}
+
+/* Opening the sidebar shows the sections only, landing on the current one. */
 function openSidebar() {
     focusZone('sidebar');
+    setSidebarMode('nav');
     sidebarEl().classList.add('expanded');
-    sidebarIndex = (activeType === 'series') ? 2 : 1;   // land on current section
+    sidebarIndex = navIndexOf(activeType);
     sidebarSub = 'item';
     paintSidebarFocus();
 }
-function collapseSidebar() { sidebarEl().classList.remove('expanded'); }
+/* Swap the sections for the category list, on the category of the rail the
+   user was on, if it has one. */
+function showSidebarCats() {
+    if (!document.querySelector('#vod-nav-cats .vod-cat-item')) return;
+    focusZone('sidebar');
+    sidebarEl().classList.add('expanded');
+    setSidebarMode('cats');
+    var inner = document.getElementById('vod-sidebar-inner');
+    if (inner) inner.scrollTop = 0;
+    var cur = railEls()[railIndex], catId = cur ? cur.dataset.catId : '';
+    var items = sidebarItems();
+    sidebarIndex = 0;
+    for (var i = 0; catId && i < items.length; i++) {
+        if (items[i].dataset.catId === catId) { sidebarIndex = i; break; }
+    }
+    sidebarSub = 'item';
+    paintSidebarFocus();
+}
+/* Back from the category list to the sections, on "Categories". */
+function showSidebarNav() {
+    setSidebarMode('nav');
+    focusZone('sidebar');
+    sidebarIndex = navIndexOf('categories');
+    sidebarSub = 'item';
+    paintSidebarFocus();
+}
+function collapseSidebar() {
+    sidebarEl().classList.remove('expanded');
+    setSidebarMode('nav');
+}
 /* The ★ belonging to a sidebar row, or null for the top-level nav items
    (Search / Movies / Series / Settings) which have none. */
 function sidebarStarFor(idx) {
@@ -136,6 +195,7 @@ function activateNav(item) {
     if (!item) return;
     var action = item.dataset.action;
     if (action === 'search') { collapseSidebar(); openSearch(); }
+    else if (action === 'categories') { showSidebarCats(); }
     else if (action === 'settings') { window.location.href = '../pages/settings.html'; }
     else {
         collapseSidebar();
@@ -243,17 +303,27 @@ window.addEventListener('keydown', function (e) {
 
     /* Sidebar */
     if (zone === 'sidebar') {
-        if (kc === KEY.BACK)  { collapseSidebar(); history.back(); return; }
+        if (kc === KEY.BACK) {
+            /* From the category list BACK steps out to the sections; only
+               from the sections does it leave VOD. */
+            if (sidebarMode === 'cats') { showSidebarNav(); return; }
+            collapseSidebar(); history.back(); return;
+        }
         var si = sidebarItems();
         if (kc === KEY.UP)        { sidebarIndex = Math.max(0, sidebarIndex - 1); paintSidebarFocus(); }
         else if (kc === KEY.DOWN) { sidebarIndex = Math.min(si.length - 1, sidebarIndex + 1); paintSidebarFocus(); }
         else if (kc === KEY.LEFT) {
             if (sidebarSub === 'star') { sidebarSub = 'item'; paintSidebarFocus(); }
+            else if (sidebarMode === 'cats') { showSidebarNav(); }
         }
         else if (kc === KEY.RIGHT){
+            var sItem = si[sidebarIndex];
             /* Step onto the row's ★ before leaving for the rails — same
-               rule as Live TV's sidebar. */
-            if (sidebarSub !== 'star' && sidebarStarFor(sidebarIndex)) {
+               rule as Live TV's sidebar. RIGHT on "Categories" opens it,
+               like a submenu, rather than closing the sidebar. */
+            if (sItem && sItem.dataset.action === 'categories') {
+                showSidebarCats();
+            } else if (sidebarSub !== 'star' && sidebarStarFor(sidebarIndex)) {
                 sidebarSub = 'star'; paintSidebarFocus();
             } else {
                 sidebarSub = 'item'; collapseSidebar(); focusZone('rails'); paintRailFocus();
@@ -300,7 +370,7 @@ function ensureRailLoaded(rail) {
 navItems().forEach(function (it) {
     it.addEventListener('click', function () {
         // a click also implies focus on that item
-        sidebarIndex = navItems().indexOf(it);
+        sidebarIndex = Math.max(0, sidebarItems().indexOf(it));
         activateNav(it);
     });
 });

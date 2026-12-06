@@ -20,14 +20,14 @@ function openCategory(title, type, catId) {
     catReturn = zone;
 
     elCategory.hidden = false;
-    document.getElementById('vod-category-title').textContent = title || 'Category';
+    document.getElementById('vod-category-title').textContent = title || I18n.t('vod.category');
     focusZone('category');
 
     if (cached && cached.length) { renderCategory(cached, type); return; }
 
     /* Cache miss (expired between painting the rail and opening it) —
        refetch rather than showing an empty grid. */
-    elCategoryGrid.innerHTML = '<div class="vod-cat-loading">Loading…</div>';
+    elCategoryGrid.innerHTML = '<div class="vod-cat-loading">' + I18n.t('common.loading') + '</div>';
     var action = type === 'series' ? 'get_series' : 'get_vod_streams';
     fetchCachedList(ck, apiUrl('action=' + action + '&category_id=' + encodeURIComponent(catId)))
         .then(function (data) {
@@ -35,27 +35,71 @@ function openCategory(title, type, catId) {
             renderCategory(Array.isArray(data) ? data : [], type);
         })
         .catch(function () {
-            elCategoryGrid.innerHTML = '<div class="vod-cat-loading">Could not load this category.</div>';
+            elCategoryGrid.innerHTML = '<div class="vod-cat-loading">' + I18n.t('vod.category_failed') + '</div>';
         });
 }
 
+/* The grid is built a page at a time as the focus nears its end, not all at
+   once. A category can hold thousands of titles; building them all up front
+   made thousands of cards — and, on webOS 3, started thousands of poster
+   downloads and decodes in the same instant, which is enough on its own for
+   the TV to kill the app for memory. */
+var CAT_PAGE = 48;
+var catType = 'movie', catRendered = 0;
+
+function appendCategoryPage() {
+    var end = Math.min(catItems.length, catRendered + CAT_PAGE);
+    if (end <= catRendered) return false;
+    var frag = document.createDocumentFragment();
+    for (var i = catRendered; i < end; i++) frag.appendChild(makeCard(catItems[i], catType));
+    elCategoryGrid.appendChild(frag);
+    catRendered = end;
+    return true;
+}
+/* Make sure card `idx` exists (and so the rows the D-pad is about to reach). */
+function ensureCategoryRendered(idx) {
+    while (catRendered <= idx && appendCategoryPage()) {}
+}
+
+/* Posters more than a few rows from the focus give their bitmap back; the
+   lazy loader brings them back if the focus returns. */
+var CAT_KEEP_ROWS = 6;
+function trimCategoryPosters(cards, cols) {
+    var keep = cols * CAT_KEEP_ROWS;
+    for (var i = 0; i < cards.length; i++) {
+        if (Math.abs(i - catFocus) > keep) {
+            var p = cards[i].firstChild;
+            if (p && p.getAttribute && p.getAttribute('data-img')) dehydratePoster(p);
+        }
+    }
+}
+
+/* The magic-remote pointer scrolls without moving the focus; build the next
+   page when it nears the bottom too. */
+elCategory.addEventListener('scroll', function () {
+    if (elCategory.hidden || catRendered >= catItems.length) return;
+    if (elCategory.scrollTop + elCategory.clientHeight > elCategory.scrollHeight - 900) appendCategoryPage();
+});
+
 function renderCategory(items, type) {
+    releaseCards(elCategoryGrid);
     catItems = items;
+    catType = type;
+    catRendered = 0;
     elCategoryGrid.innerHTML = '';
     document.getElementById('vod-category-count').textContent =
         items.length + (items.length === 1 ? ' title' : ' titles');
 
-    var frag = document.createDocumentFragment();
-    items.forEach(function (m) { frag.appendChild(makeCard(m, type)); });
-    elCategoryGrid.appendChild(frag);
+    appendCategoryPage();
     catFocus = 0;
     paintCategoryFocus();
 }
 
 function closeCategory() {
     elCategory.hidden = true;
+    releaseCards(elCategoryGrid);
     elCategoryGrid.innerHTML = '';
-    catItems = [];
+    catItems = []; catRendered = 0;
     focusZone(catReturn === 'category' ? 'rails' : catReturn);
     if (zone === 'rails') paintRailFocus(); else paintSidebarFocus();
 }
@@ -91,10 +135,15 @@ function paintCategoryFocus() {
     catFocus = Math.max(0, Math.min(cards.length - 1, catFocus));
     cards[catFocus].classList.add('tv-focus-visible');
     cards[catFocus].scrollIntoView({ block: 'nearest' });
+    trimCategoryPosters(cards, gridCols(cards));
 }
 
 function categoryKey(kc) {
-    var cards = categoryCards(), cols = categoryCols();
+    var cols = categoryCols();
+    /* Keep a few rows built ahead of the focus before moving it, so DOWN and
+       RIGHT never stop at the end of what happens to be rendered. */
+    if (kc === KEY.DOWN || kc === KEY.RIGHT) ensureCategoryRendered(Math.max(0, catFocus) + cols * 4);
+    var cards = categoryCards();
     if (kc === KEY.BACK) { closeCategory(); return; }
     if (kc === KEY.UP) {
         /* Off the top row lands on Back, which is the only other control up

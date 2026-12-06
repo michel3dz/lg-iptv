@@ -122,7 +122,7 @@ window.Assrt = (function () {
                rather than exceptional, and reporting it as "no subtitles found"
                tells the user the title has none when the request was refused.
                The caller turns this into a visible reason. */
-            if (!body) throw new Error('Assrt returned an empty reply.');
+            if (!body) throw new Error(I18n.t('assrt.err_empty'));
             if (body.status !== 0) throw statusError(body);
             var subs = (body.sub && body.sub.subs) || [];
             var out = [];
@@ -170,7 +170,7 @@ window.Assrt = (function () {
         return Net.json(url, { timeout: TIMEOUT }).then(function (body) {
             if (body && body.status !== undefined && body.status !== 0) throw statusError(body);
             var sub = body && body.sub && body.sub.subs && body.sub.subs[0];
-            if (!sub) throw new Error('Assrt returned no detail for that subtitle.');
+            if (!sub) throw new Error(I18n.t('assrt.err_no_detail'));
 
             /* 1. A file Assrt has already extracted server-side. The common
                   case, and the only one that works for a multi-file archive. */
@@ -188,9 +188,9 @@ window.Assrt = (function () {
             if (sub.url && SUB_EXT.test(direct)) return fetchText(String(sub.url), direct, lang);
 
             if (sub.url && /\.zip$/i.test(direct)) {
-                throw new Error('That subtitle is a .zip archive, which this app can’t open — try another result.');
+                throw new Error(I18n.t('assrt.err_zip'));
             }
-            throw new Error('Assrt had no downloadable file for that subtitle.');
+            throw new Error(I18n.t('assrt.err_no_file'));
         });
     }
 
@@ -199,18 +199,18 @@ window.Assrt = (function () {
        matters: the shared token is spent by everyone using this app, so "try
        again later, or add your own token" is the true and useful message. */
     var STATUS_TEXT = {
-        20001: 'Assrt is rate-limiting the app’s shared token — try again in a minute.',
-        20002: 'Assrt is rate-limiting the app’s shared token — try again in a minute.',
-        20003: 'Assrt rejected the token. Clear any personal token in Settings to use the built-in one.',
-        20004: 'Assrt’s daily quota for the app’s shared token is used up — try again tomorrow, or add your own free token.',
-        20900: 'Assrt is temporarily unavailable.'
+        20001: I18n.t('assrt.err_rate'),
+        20002: I18n.t('assrt.err_rate'),
+        20003: I18n.t('assrt.err_token'),
+        20004: I18n.t('assrt.err_quota'),
+        20900: I18n.t('assrt.err_down')
     };
 
     function statusError(body) {
         var code = body && body.status;
         var msg = STATUS_TEXT[code] ||
                   ((body && body.errmsg) ? 'Assrt: ' + body.errmsg
-                                         : 'Assrt refused the request (status ' + code + ').');
+                                         : I18n.t('assrt.err_refused', { status: code }));
         var err = new Error(msg);
         err.status = code;
         return err;

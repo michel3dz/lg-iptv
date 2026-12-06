@@ -123,8 +123,8 @@ window.ChannelNumbers = (function () {
                600-channel list it is genuinely unclear whether 700 was refused
                or simply missed. */
             reset();
-            paint(typed, total ? 'No channel ' + n + ' — this list has ' + total
-                               : 'Nothing to tune to', true);
+            paint(typed, total ? I18n.t('numpad.no_channel', { n: n, total: total })
+                               : I18n.t('numpad.nothing'), true);
             _timer = setTimeout(hide, ERROR_MS);
             return;
         }

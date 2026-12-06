@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>IPTV Player</title>
+    <title data-i18n="home.iptv_player">IPTV Player</title>
     <meta name="theme-color" content="#0c0c0e" />
     <link rel="stylesheet" href="dist/css/base.css" />
     <link rel="stylesheet" href="dist/css/home.css" />
     <!-- Blocking on purpose: detects the video pipeline and sets the UI scale
          before first paint. Must stay in <head> and must stay synchronous. -->
     <script src="assets/boot.js"></script>
+    <script src="assets/i18n.js"></script>
+    <script src="assets/locales/en.js"></script>
 </head>
 <body>
     <div id="home">
@@ -22,15 +24,15 @@
             <!-- Live TV — big tile -->
             <div class="home-tile-main tile-livetv" id="tile-livetv" tabindex="-1">
                 <div class="home-tile-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M7 2l5 5 5-5"/></svg></div>
-                <div class="home-tile-label">Live TV</div>
-                <div class="home-tile-sub">Watch live channels</div>
+                <div class="home-tile-label" data-i18n="home.live_tv">Live TV</div>
+                <div class="home-tile-sub" data-i18n="home.watch_live_channels">Watch live channels</div>
             </div>
 
             <!-- VOD — big tile -->
             <div class="home-tile-main tile-vod" id="tile-vod" tabindex="-1">
                 <div class="home-tile-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h5M3 16h5M16 8h5M16 16h5"/></svg></div>
-                <div class="home-tile-label">VOD</div>
-                <div class="home-tile-sub">Movies &amp; TV shows</div>
+                <div class="home-tile-label" data-i18n="home.vod">VOD</div>
+                <div class="home-tile-sub" data-i18n="home.movies_tv_shows">Movies &amp; TV shows</div>
             </div>
 
             <!-- Small tiles column -->
@@ -38,16 +40,16 @@
                 <div class="home-tile-small tile-catchup" id="tile-catchup" tabindex="-1">
                     <div class="home-tile-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8.3"/><path d="M3 3.5v4.8h4.8"/><path d="M12 7.5V12l3 2"/></svg></div>
                     <div class="home-tile-small-text">
-                        <div class="home-tile-label">Catch-up</div>
-                        <div class="home-tile-sub">Watch missed shows</div>
+                        <div class="home-tile-label" data-i18n="home.catch_up">Catch-up</div>
+                        <div class="home-tile-sub" data-i18n="home.watch_missed_shows">Watch missed shows</div>
                     </div>
                 </div>
 
                 <div class="home-tile-small tile-settings" id="tile-settings" tabindex="-1">
                     <div class="home-tile-icon"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></div>
                     <div class="home-tile-small-text">
-                        <div class="home-tile-label">Settings</div>
-                        <div class="home-tile-sub">Configure your app</div>
+                        <div class="home-tile-label" data-i18n="home.settings">Settings</div>
+                        <div class="home-tile-sub" data-i18n="home.configure_your_app">Configure your app</div>
                     </div>
                 </div>
             </div>
@@ -56,6 +58,7 @@
 
     <!-- Load order is a dependency chain, not a preference:
          polyfills → core (Store → Net → Config, Dom) → page script. -->
+    <script>I18n.apply();</script>
     <script src="dist/js/polyfills.js"></script>
     <script src="dist/js/core/store.js"></script>
     <script src="dist/js/core/net.js"></script>

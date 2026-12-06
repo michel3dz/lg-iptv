@@ -54,7 +54,7 @@ window.Net = (function () {
                 if (settled) return;
                 settled = true;
                 try { ctrl.abort(); } catch (e) {}
-                var err = new Error('Timed out after ' + Math.round(timeout / 1000) + 's');
+                var err = new Error(I18n.t('net.timeout', { s: Math.round(timeout / 1000) }));
                 err.timeout = true;
                 err.url     = url;
                 reject(err);

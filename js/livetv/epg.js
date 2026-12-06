@@ -177,7 +177,9 @@ function renderTimelineHeader() {
         const t = new Date(start.getTime() + i * 30 * 60000);
         const d = document.createElement("div");
         d.className = "tl-header-slot";
-        d.textContent = t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        /* 24h on the ruler: each slot is a fixed half-hour wide, and 12h labels
+           ("3:30 am") collided at large interface sizes. */
+        d.textContent = t.toLocaleTimeString(I18n.lang, { hour: "2-digit", minute: "2-digit", hour12: false });
         frag.appendChild(d);
     }
     header.innerHTML = ""; header.appendChild(frag);
@@ -206,14 +208,14 @@ function buildEpgStrip(strip, sid) {
         if (strip.dataset.state === "loading") return;
         strip.innerHTML = ""; strip.dataset.state = "loading";
         const ph = document.createElement("div");
-        ph.className = "tl-epg-block tl-loading"; ph.style.cssText = "left:0%;width:calc(100% - 2px)"; ph.textContent = "Loading…";
+        ph.className = "tl-epg-block tl-loading"; ph.style.cssText = "left:0%;width:calc(100% - 2px)"; ph.textContent = I18n.t('common.loading');
         strip.appendChild(ph); return;
     }
     if (!listings.length) {
         if (strip.dataset.state === "empty") return;
         strip.innerHTML = ""; strip.dataset.state = "empty";
         const ph = document.createElement("div");
-        ph.className = "tl-epg-block tl-no-epg"; ph.style.cssText = "left:0%;width:calc(100% - 2px)"; ph.textContent = "No EPG";
+        ph.className = "tl-epg-block tl-no-epg"; ph.style.cssText = "left:0%;width:calc(100% - 2px)"; ph.textContent = I18n.t('livetv.no_epg_short');
         strip.appendChild(ph); return;
     }
 
@@ -304,7 +306,7 @@ function _findNowNext(listings) {
     const idx = listings.findIndex(e => { const s = epgStart(e), n = epgEnd(e); return now >= s && now < n; });
     return { cur: listings[idx >= 0 ? idx : 0], next: listings[idx >= 0 ? idx + 1 : 1] };
 }
-function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); }
+function fmtTime(ms) { return new Date(ms).toLocaleTimeString(I18n.lang, { hour: "2-digit", minute: "2-digit" }); }
 function formatTimeRange(e) {
     const a = fmtTime(epgStart(e)), b = fmtTime(epgEnd(e));
     return a && b ? `${a} – ${b}` : (a || "");
@@ -379,8 +381,8 @@ async function loadCustomXMLTV(url, matchField) {
         const text = await Net.text(url, { timeout: XMLTV_TIMEOUT });
         if (text.indexOf("<programme") === -1) {
             throw new Error(/\.gz(\?|$)/i.test(url)
-                ? "Compressed (.gz) guides can't be read on the TV — use the plain .xml address."
-                : "That address didn't return an XMLTV guide.");
+                ? I18n.t('epg.err_gz')
+                : I18n.t('epg.err_not_xmltv'));
         }
         const now    = Date.now();
         const parsed = parseXMLTV(text, now - XMLTV_KEEP_BEHIND_MS, now + XMLTV_KEEP_AHEAD_MS);
@@ -388,11 +390,11 @@ async function loadCustomXMLTV(url, matchField) {
         Store.cacheSet(XMLTV_CACHE_KEY, xmltvCache);
 
         const count = Object.keys(parsed.programmes).length;
-        setSettingsStatus("epg-load-status", `✓ Loaded ${count} channels from XMLTV.`, "ok");
+        setSettingsStatus("epg-load-status", I18n.t('epg.loaded', { n: count }), "ok");
         mergeXMLTVIntoEpgCache();
         refreshTimeline();
     } catch (err) {
-        setSettingsStatus("epg-load-status", "Error: " + err.message, "err");
+        setSettingsStatus("epg-load-status", I18n.t('common.error', { msg: err.message }), "err");
     } finally {
         _xmltvLoading = "";
     }

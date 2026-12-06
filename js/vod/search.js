@@ -25,7 +25,7 @@ function openSearch() {
     elSearchGrid.innerHTML = '';
     elSearchIn.value = '';
     var hint = document.getElementById('vod-search-hint');
-    hint.style.display = ''; hint.textContent = 'Type to search your whole library.';
+    hint.style.display = ''; hint.textContent = I18n.t('vod.search_hint');
     focusZone('search');
     setTimeout(function () { elSearchIn.focus(); }, 30);
     initSearchEngine();
@@ -33,6 +33,8 @@ function openSearch() {
 function closeSearch() {
     elSearch.hidden = true;
     elSearchIn.blur();
+    releaseCards(elSearchGrid);
+    elSearchGrid.innerHTML = '';
     focusZone('rails');
     paintRailFocus();
 }
@@ -100,7 +102,7 @@ function runSearch() {
     var hint = document.getElementById('vod-search-hint');
     if (q.length < SEARCH_MIN) {
         elSearchGrid.innerHTML = '';
-        hint.style.display = ''; hint.textContent = 'Type at least ' + SEARCH_MIN + ' characters to search.';
+        hint.style.display = ''; hint.textContent = I18n.t('vod.search_min', { n: SEARCH_MIN });
         return;
     }
     searchReqId++;
@@ -109,16 +111,17 @@ function runSearch() {
     } else if (searchIndex) {
         renderSearchResults(mainThreadSearch(q), q.toLowerCase(), searchReady);
     } else {
-        hint.style.display = ''; hint.textContent = 'Preparing search…';
+        hint.style.display = ''; hint.textContent = I18n.t('vod.search_preparing');
     }
 }
 
 function renderSearchResults(items, q, ready) {
     var hint = document.getElementById('vod-search-hint');
+    releaseCards(elSearchGrid);
     elSearchGrid.innerHTML = '';
     if (!items || !items.length) {
         hint.style.display = '';
-        hint.textContent = ready ? ('No results for "' + q + '".') : 'Preparing search…';
+        hint.textContent = ready ? I18n.t('vod.search_none', { q: q }) : I18n.t('vod.search_preparing');
         return;
     }
     hint.style.display = 'none';

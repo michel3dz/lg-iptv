@@ -44,7 +44,7 @@
             var old = load('iptv_custom_config', null);
             if (old && old.server_url) {
                 profiles.push({
-                    id: makeId(), name: 'Default', type: 'xtream',
+                    id: makeId(), name: I18n.t('profile.default_name'), type: 'xtream',
                     username: old.username || '', password: old.password || '',
                     server_urls: [old.server_url], playlist_url: '',
                     epg_url: load('iptv_custom_epg_url', ''),
@@ -54,7 +54,7 @@
             var oldM3u = load('iptv_m3u_config', null);
             if (oldM3u && oldM3u.playlist_url) {
                 profiles.push({
-                    id: makeId(), name: 'M3U Playlist', type: 'm3u',
+                    id: makeId(), name: I18n.t('profile.m3u_name'), type: 'm3u',
                     username: '', password: '', server_urls: [],
                     playlist_url: oldM3u.playlist_url, epg_url: '', epg_match: 'tvg-id'
                 });
@@ -176,7 +176,7 @@
                         '<path d="M1 5l3.5 3.5L11 1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
                     '</svg>' +
                 '</span>' +
-                '<span class="profile-item-name">' + escHtml(profile.name || 'Unnamed') + '</span>' +
+                '<span class="profile-item-name">' + escHtml(profile.name || I18n.t('common.unnamed')) + '</span>' +
                 '<span class="profile-type-badge">' + typeLabel + '</span>' +
                 (profile.id === activeId ? '<span class="profile-active-dot"></span>' : '');
             btn.addEventListener('click', function () {
@@ -240,7 +240,7 @@
             input.dataset.urlIndex = i;
             var removeBtn = document.createElement('button');
             removeBtn.className = 'url-remove-btn';
-            removeBtn.title = 'Remove URL';
+            removeBtn.title = I18n.t('settings.remove_url');
             removeBtn.innerHTML = '&times;';
             removeBtn.addEventListener('click', function () { removeUrlRow(i); });
             row.appendChild(idx);
@@ -282,7 +282,7 @@
     /* ── Add profile ───────────────────────────────────────────────────────── */
     function addProfile() {
         var profile = {
-            id: makeId(), name: 'New Profile', type: 'xtream',
+            id: makeId(), name: I18n.t('profile.new_name'), type: 'xtream',
             username: '', password: '', server_urls: [], playlist_url: '',
             epg_url: '', epg_match: 'tvg-id'
         };
@@ -324,11 +324,11 @@
             rebuildFocusables();
         } else {
             statusEl.dataset.pendingDelete = '1';
-            setStatus('profile-status', 'Press Delete again to confirm.', 'err');
+            setStatus('profile-status', I18n.t('settings.delete_confirm'), 'err');
             clearTimeout(_statusTimers['delete-confirm']);
             _statusTimers['delete-confirm'] = setTimeout(function () {
                 statusEl.dataset.pendingDelete = '';
-                if (statusEl.textContent === 'Press Delete again to confirm.') {
+                if (statusEl.textContent === I18n.t('settings.delete_confirm')) {
                     setStatus('profile-status', '', '');
                 }
             }, 3000);
@@ -343,11 +343,11 @@
         var type     = getCurrentEditorType();
         var epgUrl   = document.getElementById('prof-epg-url').value.trim();
         var epgMatch = document.getElementById('prof-epg-match').value;
-        if (!name) { setStatus('profile-status', 'Please enter a profile name.', 'err'); return; }
+        if (!name) { setStatus('profile-status', I18n.t('settings.need_name'), 'err'); return; }
 
         if (type === 'm3u') {
             var playlistUrl = document.getElementById('prof-m3u-url').value.trim();
-            if (!playlistUrl) { setStatus('profile-status', 'Please enter a playlist URL.', 'err'); return; }
+            if (!playlistUrl) { setStatus('profile-status', I18n.t('settings.need_playlist'), 'err'); return; }
             profile.name = name; profile.type = 'm3u'; profile.playlist_url = playlistUrl;
             profile.epg_url = epgUrl; profile.epg_match = epgMatch;
             saveProfiles(profiles);
@@ -357,7 +357,7 @@
             Store.remove('iptv_m3u_v1');
             Store.removeByPrefix('iptv_m3u_v2:');
             renderProfileList();
-            setStatus('profile-status', 'Saved — returning…', 'ok');
+            setStatus('profile-status', I18n.t('settings.saved_returning'), 'ok');
             setTimeout(function () { tvGoBack('../index.html'); }, 900);
             return;
         }
@@ -365,14 +365,14 @@
         var username = document.getElementById('prof-username').value.trim();
         var password = document.getElementById('prof-password').value.trim();
         var urls     = getUrlsFromList();
-        if (!username || !password) { setStatus('profile-status', 'Username and password are required.', 'err'); return; }
-        if (urls.length === 0) { setStatus('profile-status', 'Add at least one server URL.', 'err'); return; }
+        if (!username || !password) { setStatus('profile-status', I18n.t('settings.need_login'), 'err'); return; }
+        if (urls.length === 0) { setStatus('profile-status', I18n.t('settings.need_server'), 'err'); return; }
         profile.name = name; profile.type = 'xtream'; profile.username = username;
         profile.password = password; profile.server_urls = urls;
         profile.epg_url = epgUrl; profile.epg_match = epgMatch;
         saveProfiles(profiles);
         renderProfileList();
-        setStatus('profile-status', 'Connecting…', '');
+        setStatus('profile-status', I18n.t('settings.connecting'), '');
 
         /* Outcome tracking so we can tell a dead URL apart from bad credentials.
            Xtream returns HTTP 200 + { user_info: { auth: 0 } } for a wrong
@@ -386,17 +386,17 @@
             Store.remove('iptv_ch_v2');
             Store.remove('iptv_cat_v2');
             renderProfileList();
-            setStatus('profile-status', 'Connected — returning…', 'ok');
+            setStatus('profile-status', I18n.t('settings.connected_returning'), 'ok');
             setTimeout(function () { tvGoBack('../index.html'); }, 900);
         }
 
         function reportFailure() {
             if (accountIssue) {
-                setStatus('profile-status', 'Login worked, but the account is ' + accountIssue + '.', 'err');
+                setStatus('profile-status', I18n.t('settings.account_issue', { status: accountIssue }), 'err');
             } else if (reachedButAuthFailed) {
-                setStatus('profile-status', 'Server reached — username or password is incorrect.', 'err');
+                setStatus('profile-status', I18n.t('settings.bad_login'), 'err');
             } else {
-                setStatus('profile-status', 'Could not reach any server URL. Check the address.', 'err');
+                setStatus('profile-status', I18n.t('settings.unreachable'), 'err');
             }
         }
 
@@ -408,7 +408,7 @@
         (function tryUrls(index) {
             if (index >= tryList.length) { reportFailure(); return; }
             var url = tryList[index];
-            setStatus('profile-status', 'Trying ' + (index + 1) + '/' + tryList.length + '…', '');
+            setStatus('profile-status', I18n.t('settings.trying', { i: index + 1, n: tryList.length }), '');
             var loginUrl = url + '/player_api.php?username=' +
                 encodeURIComponent(username) + '&password=' + encodeURIComponent(password);
             /* Net's timeout holds on every webOS version. The bare fetch +
@@ -443,6 +443,31 @@
        Applied live on change so the user sees the new size while choosing,
        instead of having to save and navigate back. assets/boot.js owns the storage
        key and the root font-size; this is only the picker. */
+    /* ── Display panel: interface language ─────────────────────────────────────
+       "Automatic" follows the TV's menu language (assets/i18n.js). Every page
+       reads the choice at load, so apply it by reloading — the last tab is
+       restored on boot and focus goes back to this picker. */
+    (function populateLanguage() {
+        var sel = document.getElementById('cfg-lang');
+        if (!sel || typeof I18n === 'undefined') return;
+        var detected = I18n.match(I18n.tvLocale()), detectedName = detected;
+        I18n.SUPPORTED.forEach(function (l) { if (l.code === detected) detectedName = l.name; });
+        var opts = [['auto', I18n.t('settings.lang_auto', { name: detectedName })]];
+        I18n.SUPPORTED.forEach(function (l) { opts.push([l.code, l.name]); });
+        var current = I18n.preference();
+        opts.forEach(function (o) {
+            var opt = document.createElement('option');
+            opt.value = o[0]; opt.textContent = o[1];
+            if (o[0] === current) opt.selected = true;
+            sel.appendChild(opt);
+        });
+        sel.addEventListener('change', function () {
+            I18n.setPreference(sel.value);
+            try { sessionStorage.setItem('iptv_focus_after_reload', 'cfg-lang'); } catch (e) {}
+            location.reload();
+        });
+    }());
+
     (function populateDisplay() {
         var sel = document.getElementById('cfg-ui-scale');
         if (!sel || typeof UIScale === 'undefined') return;
@@ -450,7 +475,8 @@
         UIScale.SCALES.forEach(function (s) {
             var opt = document.createElement('option');
             opt.value = String(s.v);
-            opt.textContent = s.label + ' — ' + s.note;
+            opt.textContent = I18n.t('scale.' + s.label.toLowerCase()) + ' — ' + Math.round(s.v * 100) + '%' +
+                (Math.abs(s.v - UIScale.DEFAULT) < 0.001 ? ' (' + I18n.t('scale.recommended') + ')' : '');
             /* Float compare: the stored value round-trips through a string, so
                match on a small epsilon rather than ===. */
             if (Math.abs(s.v - current) < 0.001) opt.selected = true;
@@ -458,8 +484,7 @@
         });
         sel.addEventListener('change', function () {
             var applied = UIScale.set(sel.value);
-            setStatus('ui-scale-status', 'Interface size set to ' +
-                Math.round(applied * 100) + '%.', 'ok', 4000);
+            setStatus('ui-scale-status', I18n.t('settings.scale_set', { pct: Math.round(applied * 100) }), 'ok', 4000);
             /* The panel just resized under the focus ring — put it back where
                the user left it so the D-pad doesn't lose its place. */
             requestAnimationFrame(function () {
@@ -491,8 +516,8 @@
         var last = loadRaw(PLAYER_LAST_KEY, '');
         hint.style.display = '';
         hint.textContent = PLAYER_LABELS[last]
-            ? 'Currently remembering: ' + PLAYER_LABELS[last] + '.'
-            : 'Nothing remembered yet — press RED during playback to choose a player.';
+            ? I18n.t('settings.remembering', { name: PLAYER_LABELS[last] })
+            : I18n.t('settings.remember_none');
     }
 
     (function populatePlayer() {
@@ -507,7 +532,7 @@
                    player learned for live channels after a freeze. */
                 try { localStorage.removeItem('iptv_live_engine_hint'); } catch (e) {}
                 refreshLastUsedHint();
-                setStatus('player-pref-status', 'Saved — applies to the next stream you start.', 'ok', 4000);
+                setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
             });
         }
     }());
@@ -523,9 +548,9 @@
        JSON-quoting would make every stored value fail its comparison. */
     (function populateSubtitleAppearance() {
         var pairs = [
-            ['cfg-subs-size',   'vod_subs_size',   'md',     'Text size'],
-            ['cfg-subs-style',  'vod_sub_style',   'shadow', 'Style'],
-            ['cfg-subs-colour', 'vod_sub_colour',  'white',  'Colour']
+            ['cfg-subs-size',   'vod_subs_size',   'md',     I18n.t('subs.text_size')],
+            ['cfg-subs-style',  'vod_sub_style',   'shadow', I18n.t('subs.style')],
+            ['cfg-subs-colour', 'vod_sub_colour',  'white',  I18n.t('subs.colour')]
         ];
         pairs.forEach(function (p) {
             var el = document.getElementById(p[0]);
@@ -534,7 +559,7 @@
             el.addEventListener('change', function () {
                 saveRaw(p[1], el.value);
                 setStatus('subs-appearance-status',
-                    p[3] + ' saved — applies to the next stream you start.', 'ok', 4000);
+                    I18n.t('settings.x_saved', { name: p[3] }), 'ok', 4000);
             });
         });
     }());
@@ -554,12 +579,12 @@
         function describeCurrent() {
             if (!hint || typeof Platform === 'undefined') return;
             var detected = Platform.videoPlaneOnly
-                ? 'This TV was detected as needing compatibility mode'
-                : 'This TV was detected as not needing compatibility mode';
+                ? I18n.t('settings.pip_detected_compat')
+                : I18n.t('settings.pip_detected_standard');
             var inEffect = Platform.pipCompatActive
-                ? 'compatibility mode is in effect'
-                : 'standard rendering is in effect';
-            hint.textContent = detected + ' (' + Platform.describe() + '). Right now ' + inEffect + '.';
+                ? I18n.t('settings.pip_effect_compat')
+                : I18n.t('settings.pip_effect_standard');
+            hint.textContent = I18n.t('settings.pip_hint', { detected: detected, platform: Platform.describe(), effect: inEffect });
         }
 
         sel.value = loadRaw(KEY, 'auto');
@@ -569,7 +594,7 @@
         sel.addEventListener('change', function () {
             saveRaw(KEY, sel.value);
             setStatus('pip-mode-status',
-                'Saved — takes effect the next time Live TV opens.', 'ok', 5000);
+                I18n.t('settings.saved_next_livetv'), 'ok', 5000);
         });
     }());
 
@@ -587,8 +612,8 @@
             saveRaw(KEY, sel.value);
             var n = parseInt(sel.value, 10);
             setStatus('pip-mode-status', n
-                ? 'Multiview will use ' + n + ' tiles.'
-                : 'Multiview will choose its own tile count.', 'ok', 5000);
+                ? I18n.t('settings.mv_tiles', { n: n })
+                : I18n.t('settings.mv_auto'), 'ok', 5000);
         });
     }());
 
@@ -596,7 +621,7 @@
        Fields persist on every keystroke/change rather than behind a Save button:
        there's nothing to validate locally, and "Test connection" is the honest
        way to confirm the key works. */
-    var OS_LANGS = [
+    var OS_LANGS_EN = [
         ['en', 'English'],    ['nl', 'Dutch'],      ['fr', 'French'],
         ['de', 'German'],     ['es', 'Spanish'],    ['it', 'Italian'],
         ['pt', 'Portuguese'], ['pt-br', 'Portuguese (Brazil)'],
@@ -608,6 +633,10 @@
         ['cs', 'Czech'],      ['hu', 'Hungarian'],  ['bg', 'Bulgarian'],
         ['uk', 'Ukrainian']
     ];
+    var OS_LANGS = OS_LANGS_EN.map(function (l) {
+        var key = 'lang.' + l[1].toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '');
+        return [l[0], I18n.has(key) ? I18n.t(key) : l[1]];
+    });
 
     (function populateOpenSubtitles() {
         var keyEl  = document.getElementById('cfg-os-key');
@@ -645,8 +674,7 @@
         bindText(passEl, 'os_password', dropToken);
         langEl.addEventListener('change', function () {
             saveRaw('os_language', langEl.value);
-            setStatus('os-status', 'Subtitle language set to ' +
-                langEl.options[langEl.selectedIndex].textContent + '.', 'ok', 4000);
+            setStatus('os-status', I18n.t('settings.subs_lang_set', { name: langEl.options[langEl.selectedIndex].textContent }), 'ok', 4000);
         });
 
         if (testEl) {
@@ -659,27 +687,27 @@
                 dropToken();
 
                 if (!keyEl.value.trim()) {
-                    setStatus('os-status', 'Enter an API key first.', 'err');
+                    setStatus('os-status', I18n.t('settings.need_key'), 'err');
                     return;
                 }
                 if (typeof OpenSubtitles === 'undefined') {
-                    setStatus('os-status', 'OpenSubtitles module failed to load.', 'err');
+                    setStatus('os-status', I18n.t('settings.os_missing'), 'err');
                     return;
                 }
-                setStatus('os-status', 'Contacting OpenSubtitles…', '');
+                setStatus('os-status', I18n.t('settings.os_contacting'), '');
                 OpenSubtitles.search({ title: 'Inception', year: 2010 })
                     .then(function (results) {
                         /* The login isn't exercised here — it's only used at
                            download time — so don't claim to be signed in. */
                         var who = loadRaw('os_username', '')
-                            ? ' Account "' + loadRaw('os_username', '') + '" will be used for downloads.' : '';
+                            ? ' ' + I18n.t('settings.os_account', { name: loadRaw('os_username', '') }) : '';
                         var found = results.length
                             ? ''
-                            : ' (The test search found nothing, but the key itself is valid.)';
-                        setStatus('os-status', 'Connected — API key works.' + found + who, 'ok');
+                            : ' ' + I18n.t('settings.os_empty_ok');
+                        setStatus('os-status', I18n.t('settings.os_ok') + found + who, 'ok');
                     })
                     .catch(function (err) {
-                        setStatus('os-status', (err && err.message) ? err.message : 'Connection failed.', 'err');
+                        setStatus('os-status', (err && err.message) ? err.message : I18n.t('settings.conn_failed'), 'err');
                     });
             });
         }
@@ -694,10 +722,10 @@
     document.getElementById('cfg-epg-load-btn').addEventListener('click', function () {
         var url   = document.getElementById('cfg-epg-url').value.trim();
         var match = document.getElementById('cfg-epg-match').value;
-        if (!url) { setStatus('epg-load-status', 'Enter an XMLTV URL first.', 'err'); return; }
+        if (!url) { setStatus('epg-load-status', I18n.t('settings.need_xmltv'), 'err'); return; }
         save('iptv_custom_epg_url', url);
         save('iptv_custom_epg_match', match);
-        setStatus('epg-load-status', 'EPG settings saved.', 'ok', 3000);
+        setStatus('epg-load-status', I18n.t('settings.epg_saved'), 'ok', 3000);
     });
 
     /* ── Category hide panels (Live TV + VOD) ──────────────────────────────── */
@@ -716,7 +744,7 @@
         var onToggle = hiddenCatToggler(storageKey);
         cats.forEach(function (cat) {
             var id = String(cat.category_id);
-            wrap.appendChild(makeCatToggle(id, cat.category_name || 'Unnamed', hidden.has(id), onToggle));
+            wrap.appendChild(makeCatToggle(id, cat.category_name || I18n.t('common.unnamed'), hidden.has(id), onToggle));
         });
     }
 
@@ -1069,7 +1097,7 @@
             }
         }
         if (urlEl) urlEl.textContent = setupUrl;
-        setStatus('remote-qr-status', 'Uploading…', '');
+        setStatus('remote-qr-status', I18n.t('remote.uploading'), '');
 
         /* Push context — capture token so closure is stable across restarts */
         var token = _remoteToken;
@@ -1081,11 +1109,11 @@
         .then(function (r) {
             if (token !== _remoteToken) return;   /* session restarted — ignore */
             if (!r.ok) throw new Error('HTTP ' + r.status);
-            setStatus('remote-qr-status', 'Waiting for phone…', '');
+            setStatus('remote-qr-status', I18n.t('remote.waiting'), '');
         })
         .catch(function (err) {
             if (token !== _remoteToken) return;
-            setStatus('remote-qr-status', 'Upload failed: ' + (err && err.message ? err.message : 'network error'), 'err');
+            setStatus('remote-qr-status', I18n.t('remote.upload_failed', { msg: err && err.message ? err.message : I18n.t('remote.network_error') }), 'err');
         });
 
         /* Poll for incoming config. 3s interval keeps the request count low on
@@ -1096,7 +1124,7 @@
             if (!_remoteToken) return;
             if (Date.now() - pollStart > REMOTE_POLL_MAX_MS) {
                 stopRemoteSession();
-                setStatus('remote-qr-status', 'Code expired — tap New Code.', '');
+                setStatus('remote-qr-status', I18n.t('remote.expired'), '');
                 return;
             }
             fetch(REMOTE_BASE_URL + '/api/session?s=' + _remoteToken + '&t=cfg')
@@ -1136,7 +1164,7 @@
             ? profiles.find(function (p) { return p.id === cfg.profile_id; })
             : profiles.find(function (p) { return p.id === selectedId; });
         if (!profile) {
-            profile = { id: makeId(), name: 'Remote Profile', type: 'xtream', username: '', password: '', server_urls: [], playlist_url: '', epg_url: '', epg_match: 'tvg-id' };
+            profile = { id: makeId(), name: I18n.t('profile.remote_name'), type: 'xtream', username: '', password: '', server_urls: [], playlist_url: '', epg_url: '', epg_match: 'tvg-id' };
             profiles.push(profile);
             selectedId = profile.id;
         }
@@ -1169,7 +1197,7 @@
         try { localStorage.removeItem('iptv_cat_v2'); } catch (e) {}
 
         stopRemoteSession();
-        setStatus('profile-status', 'Remote config applied — returning…', 'ok');
+        setStatus('profile-status', I18n.t('remote.applied'), 'ok');
         setTimeout(function () { tvGoBack('../index.html'); }, 1500);
     }
 
@@ -1181,15 +1209,15 @@
        Store knows every cache family, so it does the clearing. */
     document.getElementById('cfg-clear-cache-btn').addEventListener('click', function () {
         var n = Store.clearCaches();
-        setStatus('cfg-clear-ch-status', n ? 'Cleared ' + n + ' cached list' + (n === 1 ? '' : 's') + '.'
-                                           : 'Nothing was cached.', 'ok', 3000);
+        setStatus('cfg-clear-ch-status', n ? I18n.t('cache.cleared', { n: n })
+                                           : I18n.t('cache.nothing'), 'ok', 3000);
         renderDiagnostics();
     });
 
     document.getElementById('cfg-clear-epg-btn').addEventListener('click', function () {
         Store.removeByPrefix('iptv_epg_v2');
         Store.remove('iptv_xmltv_cache');
-        setStatus('cfg-clear-epg-status', 'EPG cache cleared.', 'ok', 3000);
+        setStatus('cfg-clear-epg-status', I18n.t('cache.epg_cleared'), 'ok', 3000);
     });
 
     /* ── Updates panel (replaces the old auto-updater modal) ───────────────── */
@@ -1223,13 +1251,13 @@
     updLocalVersion().then(updSetCurrent).catch(function () { var el = document.getElementById('upd-current'); if (el) el.textContent = 'unknown'; });
 
     document.getElementById('upd-check-btn').addEventListener('click', function () {
-        setStatus('upd-status', 'Checking for updates…', '');
+        setStatus('upd-status', I18n.t('update.checking'), '');
         document.getElementById('upd-available').style.display = 'none';
         var localP = _localVer ? Promise.resolve(_localVer) : updLocalVersion();
         Promise.all([localP, updRemoteManifest()]).then(function (res) {
             var local = res[0], manifest = res[1];
             updSetCurrent(local);
-            if (!manifest || !manifest.version) { setStatus('upd-status', 'Could not read the latest version.', 'err'); return; }
+            if (!manifest || !manifest.version) { setStatus('upd-status', I18n.t('update.unreadable'), 'err'); return; }
             if (updCmp(manifest.version, local) > 0) {
                 _pendingIpk = manifest.ipkUrl || manifest.ipk_url || '';
                 document.getElementById('upd-new-version').textContent = 'v' + local + '  →  v' + manifest.version;
@@ -1237,10 +1265,10 @@
                 setStatus('upd-status', '', '');
                 rebuildFocusables();
             } else {
-                setStatus('upd-status', 'You’re on the latest version (v' + local + ').', 'ok');
+                setStatus('upd-status', I18n.t('update.latest', { v: local }), 'ok');
             }
         }).catch(function () {
-            setStatus('upd-status', 'Update check failed — check your connection.', 'err');
+            setStatus('upd-status', I18n.t('update.failed'), 'err');
         });
     });
 
@@ -1275,26 +1303,25 @@
             { id: UPD_APP_ID, ipkUrl: _pendingIpk, subscribe: true },
             function (msg) {
                 if (msg.returnValue === false) {
-                    finish(false, 'Install failed: ' + (msg.errorText || msg.errorCode || 'unknown error'));
+                    finish(false, I18n.t('update.install_failed', { msg: msg.errorText || msg.errorCode || I18n.t('update.unknown_error') }));
                     return;
                 }
                 var state = String((msg.details && (msg.details.state || msg.details.status)) || msg.state || '').toLowerCase();
                 if (/fail|error|cancel/.test(state)) {
-                    finish(false, 'Install failed: ' +
-                        ((msg.details && (msg.details.errorText || msg.details.reason)) || state));
+                    finish(false, I18n.t('update.install_failed', { msg: (msg.details && (msg.details.errorText || msg.details.reason)) || state }));
                 } else if (state === 'installed') {
-                    finish(true, 'Installed — restarting…');
+                    finish(true, I18n.t('update.installed'));
                 } else if (state) {
-                    setStatus('upd-progress', 'Installing… (' + state + ')', '');
+                    setStatus('upd-progress', I18n.t('update.installing_state', { state: state }), '');
                 }
             });
         if (!bridge) {
-            setStatus('upd-progress', 'Install service isn’t available on this device — install the new version with Dev Manager or Homebrew Channel.', 'err');
+            setStatus('upd-progress', I18n.t('update.no_service'), 'err');
             return;
         }
-        setStatus('upd-progress', 'Installing… the app will restart when done.', '');
+        setStatus('upd-progress', I18n.t('update.installing'), '');
         setTimeout(function () {
-            finish(false, 'No answer from the TV’s installer — install the new version with Dev Manager or Homebrew Channel.');
+            finish(false, I18n.t('update.no_answer'));
         }, 180000);
     });
 
@@ -1648,5 +1675,12 @@
     activateTab(bootTab);
     rebuildFocusables();
     if (_inProfileContent) { applyProfileFocus(); } else { applyFocus(0); }
+    /* Back on the control that caused a reload (the language picker). */
+    try {
+        var refocus = sessionStorage.getItem('iptv_focus_after_reload');
+        sessionStorage.removeItem('iptv_focus_after_reload');
+        var refocusIdx = refocus ? focusables.indexOf(document.getElementById(refocus)) : -1;
+        if (refocusIdx > 0) applyFocus(refocusIdx);
+    } catch (e) {}
 
 }());

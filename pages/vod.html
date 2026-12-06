@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>VOD — IPTV Player</title>
+    <title data-i18n="vod.vod_iptv_player">VOD — IPTV Player</title>
     <meta name="theme-color" content="#08090d" />
     <link rel="stylesheet" href="../dist/css/base.css" />
     <link rel="stylesheet" href="../dist/css/vod.css" />
     <!-- Blocking on purpose: detects the video pipeline and sets the UI scale
          before first paint. Must stay in <head> and must stay synchronous. -->
     <script src="../assets/boot.js"></script>
+    <script src="../assets/i18n.js"></script>
+    <script src="../assets/locales/en.js"></script>
 </head>
 <body>
 
@@ -20,19 +22,26 @@
         <div id="vod-sidebar-inner">
             <div id="vod-nav-top">
                 <button class="vod-nav-item" data-action="search">
-                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><span class="vod-nav-label">Search</span>
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></span><span class="vod-nav-label" data-i18n="vod.search">Search</span>
                 </button>
                 <button class="vod-nav-item active" data-action="movie">
-                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h5M3 16h5M16 8h5M16 16h5"/></svg></span><span class="vod-nav-label">Movies</span>
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M16 3v18M3 8h5M3 16h5M16 8h5M16 16h5"/></svg></span><span class="vod-nav-label" data-i18n="vod.movies">Movies</span>
                 </button>
                 <button class="vod-nav-item" data-action="series">
-                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M7 2l5 5 5-5"/></svg></span><span class="vod-nav-label">Series</span>
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M7 2l5 5 5-5"/></svg></span><span class="vod-nav-label" data-i18n="vod.series">Series</span>
+                </button>
+                <!-- Opens the category list in place of these items; hidden by
+                     nav.js while the active section has no categories. -->
+                <button class="vod-nav-item" data-action="categories">
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg></span><span class="vod-nav-label" data-i18n="common.categories">Categories</span><span class="vod-nav-chev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
                 </button>
                 <button class="vod-nav-item" data-action="settings">
-                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="vod-nav-label">Settings</span>
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><span class="vod-nav-label" data-i18n="vod.settings">Settings</span>
                 </button>
             </div>
-            <!-- Categories of the active section (populated by vod.js; visible when expanded) -->
+            <!-- Categories of the active section (populated by nav.js). Shown
+                 only after choosing "Categories", never together with the
+                 sections above. -->
             <div id="vod-nav-cats"></div>
         </div>
     </nav>
@@ -42,7 +51,7 @@
         <div id="vod-rails"></div>
         <div id="vod-status" class="vod-status">
             <div class="vod-spinner"></div>
-            <span id="vod-status-text">Loading…</span>
+            <span id="vod-status-text" data-i18n="vod.vod_status_text">Loading…</span>
         </div>
     </div>
 
@@ -56,14 +65,14 @@
             <path d="M12.5 12.5L16 16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
         <input id="vod-search-input" type="text" placeholder="Search movies & series…"
-               spellcheck="false" autocomplete="off" />
-        <button id="vod-search-close" class="vod-icon-btn" title="Close">
+               spellcheck="false" autocomplete="off"  data-i18n-placeholder="vod.vod_search_input_placeholder"/>
+        <button id="vod-search-close" class="vod-icon-btn" title="Close" data-i18n-title="vod.vod_search_close_title">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path d="M2 2L14 14M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
             </svg>
         </button>
     </div>
-    <div id="vod-search-hint" class="vod-search-hint">Type to search your whole library.</div>
+    <div id="vod-search-hint" class="vod-search-hint" data-i18n="vod.vod_search_hint">Type to search your whole library.</div>
     <div id="vod-search-grid" class="vod-grid"></div>
 </div>
 
@@ -77,7 +86,7 @@
                 <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2.2"
                       stroke-linecap="round" stroke-linejoin="round"/>
             </svg>
-            <span>Back</span>
+            <span data-i18n="vod.back">Back</span>
         </button>
         <h2 id="vod-category-title"></h2>
         <span id="vod-category-count"></span>
@@ -86,11 +95,11 @@
 </div>
 
 <!-- ── Detail overlay ───────────────────────────────────────────── -->
-<div id="vod-detail" hidden role="dialog" aria-modal="true" aria-label="Title details">
+<div id="vod-detail" hidden role="dialog" aria-modal="true" aria-label="Title details" data-i18n-aria-label="vod.vod_detail_aria">
     <div id="vod-detail-backdrop"></div>
     <div id="vod-detail-scrim"></div>
 
-    <button id="vod-detail-close" class="vod-icon-btn" title="Close (Back)">
+    <button id="vod-detail-close" class="vod-icon-btn" title="Close (Back)" data-i18n-title="vod.vod_detail_close_title">
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
             <path d="M2 2L14 14M14 2L2 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>
         </svg>
@@ -108,11 +117,11 @@
 
             <div id="vod-detail-credits">
                 <div class="vod-credit-row" id="vod-detail-cast-row">
-                    <span class="vod-credit-label">Cast</span>
+                    <span class="vod-credit-label" data-i18n="vod.cast">Cast</span>
                     <span id="vod-detail-cast"></span>
                 </div>
                 <div class="vod-credit-row" id="vod-detail-director-row">
-                    <span class="vod-credit-label">Director</span>
+                    <span class="vod-credit-label" data-i18n="vod.director">Director</span>
                     <span id="vod-detail-director"></span>
                 </div>
             </div>
@@ -120,13 +129,13 @@
             <div id="vod-detail-actions">
                 <button id="vod-play-btn" class="vod-btn vod-btn-primary">
                     <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M5 3l12 6-12 6V3z"/></svg>
-                    <span id="vod-play-label">Play</span>
+                    <span id="vod-play-label" data-i18n="vod.vod_play_label">Play</span>
                 </button>
                 <button id="vod-list-btn" class="vod-btn vod-btn-secondary">
                     <svg id="vod-list-icon" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
                         <path d="M9 3v12M3 9h12"/>
                     </svg>
-                    <span id="vod-list-label">My List</span>
+                    <span id="vod-list-label" data-i18n="vod.vod_list_label">My List</span>
                 </button>
             </div>
 
@@ -139,6 +148,7 @@
     </div>
 </div>
 
+<script>I18n.apply();</script>
 <script src="../dist/js/polyfills.js"></script>
 <script src="../dist/js/core/store.js"></script>
 <script src="../dist/js/core/net.js"></script>

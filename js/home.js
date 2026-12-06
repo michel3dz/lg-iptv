@@ -71,7 +71,7 @@ function _handleKey(e) {
 function _updateDate() {
     const el = document.getElementById("home-date");
     if (!el) return;
-    el.textContent = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+    el.textContent = new Date().toLocaleDateString(I18n.lang, { weekday: "long", day: "numeric", month: "long" });
 }
 
 // Run immediately: this script sits at the end of <body>, so the tiles above

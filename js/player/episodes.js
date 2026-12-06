@@ -123,7 +123,7 @@ window.Episodes = (function () {
                 id:    ep.id,
                 ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
                 num:   num,
-                title: ep.title || ('Episode ' + num),
+                title: ep.title || I18n.t('vod.episode_n', { n: num }),
                 subs:  (typeof Subs !== 'undefined') ? Subs.fromEpisode(ep, _cfg()) : { files: [], embedded: [], unknown: 0 }
             });
         }
@@ -239,7 +239,7 @@ window.Episodes = (function () {
     function nextLabel() {
         var e = nextEntry();
         if (!e) return '';
-        return e.num !== '' && e.num != null ? 'Episode ' + e.num : (e.title || 'Next episode');
+        return e.num !== '' && e.num != null ? I18n.t('vod.episode_n', { n: e.num }) : (e.title || I18n.t('player.next_episode'));
     }
 
     function playNext() {

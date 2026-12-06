@@ -207,7 +207,7 @@ window.Multiview = (function () {
         video.muted = true;                   // the active tile is unmuted below
         video.setAttribute('playsinline', '');
 
-        var msg   = Dom.el('div.mv-msg', { text: 'Waiting…' });
+        var msg   = Dom.el('div.mv-msg', { text: I18n.t('mv.waiting') });
         var label = Dom.el('div.mv-label');
         var el    = Dom.el('div.mv-tile', { 'data-index': String(i) }, [video, msg, label]);
 
@@ -241,11 +241,9 @@ window.Multiview = (function () {
             tileStarted(tile);
             if (!_open) return;
             msg.innerHTML = '';
-            msg.appendChild(Dom.el('div.mv-msg-title', { text: 'No picture' }));
+            msg.appendChild(Dom.el('div.mv-msg-title', { text: I18n.t('mv.no_picture') }));
             msg.appendChild(Dom.el('div.mv-msg-detail', {
-                text: 'This TV may not be able to decode ' + _tiles.length +
-                      ' streams at once. Press CH +/− to try another channel, or ' +
-                      'lower the tile count in Settings → Player.'
+                text: I18n.t('mv.too_many', { n: _tiles.length })
             }));
             msg.style.display = 'flex';
         };
@@ -289,7 +287,7 @@ window.Multiview = (function () {
         if (tile) {
             tile.channel = ch;
             tile.label.textContent = ch.name || '';
-            setMsg(tile, _starting ? 'Waiting…' : 'Loading…');
+            setMsg(tile, _starting ? I18n.t('mv.waiting') : I18n.t('common.loading'));
             /* Retuning the tile you are on is the other moment the name is
                worth seeing — CH +/- otherwise changes the picture with nothing
                saying what to. */
@@ -322,11 +320,11 @@ window.Multiview = (function () {
 
         _starting = true;
         tile.channel = ch;
-        tile.label.textContent = ch.name || 'Unknown';
-        setMsg(tile, 'Loading…');
+        tile.label.textContent = ch.name || I18n.t('common.unknown');
+        setMsg(tile, I18n.t('common.loading'));
 
         var url = _opts && _opts.buildUrl ? _opts.buildUrl(ch) : '';
-        if (!url) { setMsg(tile, 'No stream URL.'); releaseAfter(0); return; }
+        if (!url) { setMsg(tile, I18n.t('mv.no_url')); releaseAfter(0); return; }
 
         var startedAt = Date.now();
         tile.settle = function () {
@@ -432,7 +430,7 @@ window.Multiview = (function () {
            round and "found" the tile's OWN channel, restarting a stream that
            was already playing and looking like the button had glitched. Silence
            would read as a broken button too, so say what happened. */
-        flashHint('Every channel in this list is already showing.');
+        flashHint(I18n.t('mv.all_showing'));
     }
 
     /* Is this channel in ANY tile, including the active one? The active tile is

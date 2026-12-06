@@ -104,6 +104,16 @@ The QR page is a small relay this fork runs on Cloudflare's free plan
 ([`remote/`](remote/)). The relay forgets each session as soon as the TV
 receives it, and always within 10 minutes.
 
+### Language
+
+The interface is in English, Spanish, Brazilian Portuguese, Turkish, Russian
+and Hindi. By default it follows the TV's language, and falls back to English
+when the TV uses a language the app doesn't have. To pick one yourself, open
+**Settings → Display → Language**.
+
+Hindi needs a Devanagari font on the TV. Sets sold in India have one; others may
+show boxes instead of text.
+
 ---
 
 ## Development
@@ -133,10 +143,21 @@ packages `build/app` with `ares-package` and publishes a release with the
 | `js/player/` | Codecs, engine preferences, the tiered `IPTVPlayer`. |
 | `js/livetv/` | Live TV: state, EPG, channels, sidebar, PiP, multiview. |
 | `js/*.js` | One entry script per page: `app` (Live TV), `vod`, `catchup`, `settings`, `home`. |
+| `assets/i18n.js`, `assets/locales/` | Translations: one file per language, keyed like `livetv.now`. `en.js` is the reference. |
+| `tools/check-i18n.js` | Run by `npm run build`: fails on missing keys or mismatched `{placeholders}`. |
 | `tools/build-css.js` | Resolves `var()`, adds `-webkit-` prefixes and flex-`gap` fallbacks, minifies. |
 | `tools/stage-app.js` | Allow-list of runtime files for the `.ipk`. |
 
 Script order in each page is a dependency chain. The HTML comments say which.
+
+### Adding a language
+
+1. Copy `assets/locales/es.js` to `assets/locales/<code>.js` (for example
+   `fr.js`), change `I18n.add('es', …)` to the new code and translate the values.
+   Keep the keys and the `{placeholders}`.
+2. In `assets/i18n.js`, add the code and its native name to `SUPPORTED`, and
+   `fr: 'fr'` to `BASE_LANG`, so regional variants like `fr-CA` find it.
+3. Run `npm run build`. `tools/check-i18n.js` lists anything missing.
 
 ### webOS notes
 

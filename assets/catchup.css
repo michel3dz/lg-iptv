@@ -219,3 +219,6 @@
 }
 #cu-placeholder-icon { font-size: 4.5rem; line-height: 1; opacity: 0.45; margin-bottom: 1.125rem; }
 #cu-placeholder-text { font-size: 1.375rem; color: var(--text-dim); max-width: 35rem; line-height: 1.45; }
+
+/* See home.css: the icon as a block, so tall fallback fonts can't grow the box. */
+#cu-placeholder-icon > .ico { display: block; margin: 0 auto; }

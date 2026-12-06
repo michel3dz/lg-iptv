@@ -162,3 +162,8 @@
 .home-tile-main { width: auto; flex: 0 1 30rem; min-width: 0; }
 .home-tile-col  { flex: 0 1 20rem; min-width: 0; }
 .home-tile-small { width: 100%; }
+
+/* The icons are inline SVGs sized in em. Inline, they sit on a text line whose
+   height follows the font, and a tall fallback font (Devanagari, for Hindi)
+   made that line taller than the box. As a block the icon is exactly 1em. */
+.home-tile-icon > .ico { display: block; }

@@ -44,7 +44,7 @@ function _langName(code) {
 // Builds a human label, appending a Dolby hint when the codec suggests one so
 // the user can spot the track that's likely to be silent on their TV.
 function _trackLabel(name, lang, index, codec) {
-    var base = (name && String(name).trim()) || _langName(lang) || ("Track " + (index + 1));
+    var base = (name && String(name).trim()) || _langName(lang) || I18n.t('audio.track_n', { n: index + 1 });
     if (codec && _isDolby(codec) && !/dolby|ac-?3/i.test(base)) base += " (Dolby)";
     return base;
 }

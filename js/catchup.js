@@ -41,13 +41,13 @@
     function epgStart(e) { return Number(e.start_timestamp || 0) * 1000; }
     function epgEnd(e)   { return Number(e.stop_timestamp || e.end_timestamp || 0) * 1000; }
     function decode(s)   { return (typeof xtreamDecodeEPG === 'function') ? xtreamDecodeEPG(s) : (s || ''); }
-    function fmtTime(ms) { return new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); }
+    function fmtTime(ms) { return new Date(ms).toLocaleTimeString(I18n.lang, { hour: '2-digit', minute: '2-digit' }); }
     function dayKey(ms)  { var d = new Date(ms); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
     function dayLabel(ms) {
         var k = dayKey(ms), now = Date.now();
-        if (k === dayKey(now))             return 'Today';
-        if (k === dayKey(now - 86400000))  return 'Yesterday';
-        return new Date(ms).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+        if (k === dayKey(now))             return I18n.t('common.today');
+        if (k === dayKey(now - 86400000))  return I18n.t('common.yesterday');
+        return new Date(ms).toLocaleDateString(I18n.lang, { weekday: 'short', day: 'numeric', month: 'short' });
     }
     function whenLabel(e) { return dayLabel(epgStart(e)) + ' · ' + fmtTime(epgStart(e)); }
     function archiveDays(ch) { return parseInt(ch.tv_archive_duration, 10) || 0; }
@@ -112,7 +112,7 @@
         });
         // Any channels whose category wasn't in the categories list.
         Object.keys(byCat).forEach(function (id) {
-            if (!seen[id]) { catOrder.push(id); seen[id] = true; if (!catName[id]) catName[id] = 'Other'; }
+            if (!seen[id]) { catOrder.push(id); seen[id] = true; if (!catName[id]) catName[id] = I18n.t('catchup.other'); }
         });
     }
 
@@ -127,12 +127,12 @@
         var cachedCh = Store.cacheGet(chKey), cachedCat = Store.cacheGet(catKey);
         if (cachedCh && cachedCh.length) {
             allChannels = cachedCh;
-            catName = {}; (cachedCat || []).forEach(function (c) { catName[String(c.category_id)] = c.category_name || 'Unnamed'; });
+            catName = {}; (cachedCat || []).forEach(function (c) { catName[String(c.category_id)] = c.category_name || I18n.t('common.unnamed'); });
             buildCatMaps(cachedCat || []);
             setStatus(allChannels.length + ' channels');
             renderSidebar();
         } else {
-            setStatus('Loading channels…');
+            setStatus(I18n.t('catchup.loading_channels'));
         }
         Promise.all([
             xtreamGetCategories(cfg).catch(function () { return []; }),
@@ -145,7 +145,7 @@
                 if (Number(ch.tv_archive) === 1) {
                     arch.push({
                         stream_id: ch.stream_id,
-                        name: ch.name || 'Unknown',
+                        name: ch.name || I18n.t('common.unknown'),
                         stream_icon: ch.stream_icon || '',
                         tv_archive_duration: ch.tv_archive_duration || 0,
                         category_id: String(ch.category_id == null ? '' : ch.category_id)
@@ -156,12 +156,12 @@
             // fetch helpers return [] on network errors, not just empty data).
             if (!arch.length) {
                 if (!allChannels.length) {
-                    setStatus('No catch-up channels');
-                    if (mainMode === 'cw' && !pins.length) showPlaceholder('Your provider doesn’t offer catch-up on any channel.');
+                    setStatus(I18n.t('catchup.no_channels'));
+                    if (mainMode === 'cw' && !pins.length) showPlaceholder(I18n.t('catchup.no_channels_detail'));
                 }
                 return;
             }
-            if (cats.length) { catName = {}; cats.forEach(function (c) { catName[String(c.category_id)] = c.category_name || 'Unnamed'; }); }
+            if (cats.length) { catName = {}; cats.forEach(function (c) { catName[String(c.category_id)] = c.category_name || I18n.t('common.unnamed'); }); }
             allChannels = arch;
             Store.cacheSet(chKey, arch);
             if (cats.length) Store.cacheSet(catKey, cats);
@@ -170,8 +170,8 @@
             renderSidebar();
         }).catch(function () {
             if (!allChannels.length) {
-                setStatus('Couldn’t load channels');
-                if (mainMode === 'cw' && !pins.length) showPlaceholder('Couldn’t reach the server. Check your connection and try again.');
+                setStatus(I18n.t('catchup.load_failed'));
+                if (mainMode === 'cw' && !pins.length) showPlaceholder(I18n.t('catchup.load_failed_detail'));
             }
         });
     }
@@ -201,11 +201,11 @@
         }
 
         var name = document.createElement('div');
-        name.className = 'cu-ch-name'; name.textContent = ch.name || 'Unknown';
+        name.className = 'cu-ch-name'; name.textContent = ch.name || I18n.t('common.unknown');
 
         var fav = document.createElement('button');
         fav.className = 'cu-fav-btn' + (isFav(ch.stream_id) ? ' active' : '');
-        fav.textContent = '★'; fav.tabIndex = -1; fav.title = 'Favourite';
+        fav.textContent = '★'; fav.tabIndex = -1; fav.title = I18n.t('catchup.favourite');
         fav.addEventListener('click', function (e) { e.stopPropagation(); doToggleFav(ch.stream_id); });
 
         row.appendChild(logo);
@@ -261,7 +261,7 @@
             list.className = 'cu-section-list cu-search-list';
             if (!matches.length) {
                 var empty = document.createElement('div');
-                empty.className = 'cu-ch-empty'; empty.textContent = 'No channels match your search.';
+                empty.className = 'cu-ch-empty'; empty.textContent = I18n.t('catchup.no_match');
                 list.appendChild(empty);
             } else {
                 matches.forEach(function (ch) { list.appendChild(makeChRow(ch)); });
@@ -274,18 +274,18 @@
         if (pins.length) {
             var cw = document.createElement('button');
             cw.className = 'cu-cw-nav' + (mainMode === 'cw' ? ' active' : '');
-            cw.innerHTML = '<span class="cu-cw-ico">▶</span><span class="cu-sec-label">Continue Watching</span>' +
+            cw.innerHTML = '<span class="cu-cw-ico">▶</span><span class="cu-sec-label">' + escHtml(I18n.t('common.continue_watching')) + '</span>' +
                 '<span class="cu-sec-count">' + pins.length + '</span>';
             cw.addEventListener('click', function () { openHome(); focusMain(); });
             elNav.appendChild(cw);
         }
 
         var favChannels = allChannels.filter(function (ch) { return isFav(ch.stream_id); });
-        if (favChannels.length) elNav.appendChild(makeSection('favs', '★ Favourites', favChannels));
+        if (favChannels.length) elNav.appendChild(makeSection('favs', '★ ' + I18n.t('common.favourites'), favChannels));
 
         catOrder.forEach(function (cid) {
             var chs = byCat[cid] || [];
-            if (chs.length) elNav.appendChild(makeSection('cat_' + cid, catName[cid] || 'Unnamed', chs));
+            if (chs.length) elNav.appendChild(makeSection('cat_' + cid, catName[cid] || I18n.t('common.unnamed'), chs));
         });
 
         if (zone === 'sidebar') paintSidebar();
@@ -327,13 +327,13 @@
         mainMode = 'cw';
         currentCh = null;
         elArchive.hidden = true; elCw.hidden = false;
-        elMainTitle.textContent = 'Continue Watching';
+        elMainTitle.textContent = I18n.t('common.continue_watching');
         document.querySelectorAll('#cu-nav .cu-ch-row.selected').forEach(function (r) { r.classList.remove('selected'); });
         document.querySelectorAll('#cu-nav .cu-cw-nav').forEach(function (n) { n.classList.add('active'); });
         if (!pins.length) {
             elCw.innerHTML = '';
-            elMainSub.textContent = 'Your pinned slots appear here';
-            showPlaceholder('Pin a programme from any channel’s archive and it shows up here — the latest airing in that time slot, every day. Open a channel, focus a programme, press RIGHT then OK on the ★.');
+            elMainSub.textContent = I18n.t('catchup.pins_sub');
+            showPlaceholder(I18n.t('catchup.pins_help'));
             return;
         }
         hidePlaceholder();
@@ -352,13 +352,13 @@
             }
             var body = document.createElement('div');
             body.className = 'cu-cw-body';
-            body.innerHTML = '<div class="cu-cw-title">' + escHtml(p.label || 'Programme') + '</div>' +
+            body.innerHTML = '<div class="cu-cw-title">' + escHtml(p.label || I18n.t('catchup.programme')) + '</div>' +
                 '<div class="cu-cw-channel">' + escHtml((p.channel_name || '') + ' · ' + slotLabel(p)) + '</div>' +
-                '<div class="cu-cw-when">Loading…</div>';
+                '<div class="cu-cw-when">' + escHtml(I18n.t('common.loading')) + '</div>';
             var play = document.createElement('div');
             play.className = 'cu-cw-play'; play.textContent = '▶';
             var unpin = document.createElement('button');
-            unpin.className = 'cu-cw-unpin'; unpin.textContent = '★'; unpin.tabIndex = -1; unpin.title = 'Unpin';
+            unpin.className = 'cu-cw-unpin'; unpin.textContent = '★'; unpin.tabIndex = -1; unpin.title = I18n.t('catchup.unpin');
             unpin.addEventListener('click', function (e) { e.stopPropagation(); doUnpin(p.id); });
 
             card.appendChild(logo); card.appendChild(body); card.appendChild(play); card.appendChild(unpin);
@@ -373,9 +373,9 @@
                     var t = card.querySelector('.cu-cw-title');
                     if (t) t.textContent = decode(airing.title) || p.label;
                     when.textContent = whenLabel(airing); card.classList.remove('cu-cw-empty');
-                } else { when.textContent = 'No recent airing'; card.classList.add('cu-cw-empty'); }
+                } else { when.textContent = I18n.t('catchup.no_recent'); card.classList.add('cu-cw-empty'); }
             }).catch(function () {
-                card.querySelector('.cu-cw-when').textContent = 'Unavailable';
+                card.querySelector('.cu-cw-when').textContent = I18n.t('catchup.unavailable');
                 card.classList.add('cu-cw-empty');
             });
         });
@@ -415,18 +415,18 @@
         document.querySelectorAll('#cu-nav .cu-ch-row').forEach(function (r) {
             r.classList.toggle('selected', r.dataset.sid === String(ch.stream_id));
         });
-        elMainTitle.textContent = ch.name || 'Catch-up';
+        elMainTitle.textContent = ch.name || I18n.t('catchup.title');
         var days = archiveDays(ch);
-        elMainSub.textContent = days ? (days + ' day' + (days === 1 ? '' : 's') + ' available') : 'Loading recordings…';
+        elMainSub.textContent = days ? I18n.t('catchup.days_available', { n: days }) : I18n.t('catchup.loading_recordings');
         daysData = []; activeDayIdx = 0;
         elDayTabs.innerHTML = ''; elProgList.innerHTML = '';
-        showPlaceholder('Loading recordings…');
+        showPlaceholder(I18n.t('catchup.loading_recordings'));
 
         var myKey = ++epgReqKey;
         getDataTable(ch.stream_id).then(function (listings) {
             if (myKey !== epgReqKey) return;
             buildDays(listings, days);
-            if (!daysData.length) { showPlaceholder('No catch-up recordings available for this channel.'); return; }
+            if (!daysData.length) { showPlaceholder(I18n.t('catchup.no_recordings')); return; }
             hidePlaceholder();
             renderDayTabs(); renderProgrammes();
             if (pendingMainFocus) { pendingMainFocus = false; focusMain(); }
@@ -434,7 +434,7 @@
         }).catch(function () {
             if (myKey !== epgReqKey) return;
             pendingMainFocus = false;
-            showPlaceholder('Couldn’t load recordings for this channel.');
+            showPlaceholder(I18n.t('catchup.recordings_failed'));
         });
     }
 
@@ -483,7 +483,7 @@
             row.className = 'cu-prog-row'; row.tabIndex = -1;
             row.innerHTML =
                 '<span class="cu-prog-time">' + escHtml(fmtTime(s) + ' – ' + fmtTime(en)) + '</span>' +
-                '<span class="cu-prog-title">' + escHtml(decode(e.title) || 'Unknown programme') + '</span>' +
+                '<span class="cu-prog-title">' + escHtml(decode(e.title) || I18n.t('catchup.unknown_programme')) + '</span>' +
                 '<button class="cu-prog-pin' + (pinned ? ' active' : '') + '" tabindex="-1" title="Pin to Continue Watching">★</button>' +
                 '<span class="cu-prog-play">▶</span>';
             row._listing = e;
@@ -731,13 +731,13 @@
     if (typeof webOSSystem !== 'undefined' && typeof webOSSystem.notifyAppLoaded === 'function') {
         webOSSystem.notifyAppLoaded();
     }
-    if (!cfg) { setStatus('No server'); showPlaceholder('No server configured — open Settings first.'); return; }
+    if (!cfg) { setStatus(I18n.t('common.no_server')); showPlaceholder(I18n.t('common.no_server_detail')); return; }
     if (cfg.type === 'm3u') {
-        setStatus('Xtream only');
-        showPlaceholder('Catch-up isn’t available for M3U playlists. Switch to an Xtream profile in Settings to watch missed shows.');
+        setStatus(I18n.t('catchup.xtream_only'));
+        showPlaceholder(I18n.t('catchup.m3u_unsupported'));
         return;
     }
-    if (!cfg.server_url) { setStatus('No server'); showPlaceholder('No server configured — open Settings first.'); return; }
+    if (!cfg.server_url) { setStatus(I18n.t('common.no_server')); showPlaceholder(I18n.t('common.no_server_detail')); return; }
 
     openHome();         // Continue Watching is the default landing view
     focusSidebar();

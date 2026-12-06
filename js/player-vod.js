@@ -96,7 +96,7 @@
         player.play(playArg, { key: (meta && meta.key) || '' });
     } else {
         var msg = document.getElementById('player-msg');
-        if (msg) { msg.textContent = 'Nothing to play.'; msg.style.display = 'flex'; }
+        if (msg) { msg.textContent = I18n.t('player.nothing'); msg.style.display = 'flex'; }
     }
 
     /* ══════════════════════════════════════════════════════════════════════
@@ -228,12 +228,12 @@
 
         if (autoNextAt) {
             var left = Math.max(0, Math.ceil((autoNextAt - Date.now()) / 1000));
-            showPill('Next episode in ' + left + '  ·  OK to start now', 'next');
+            showPill(I18n.t('player.next_in', { n: left }), 'next');
             if (left <= 0) { cancelAutoNext(); hidePill(); Episodes.playNext(); }
             return;
         }
-        if (Episodes.introVisible())      { showPill('Skip intro  ·  OK', 'intro'); return; }
-        if (Episodes.outroVisible())      { showPill('Next episode  ·  OK', 'next');  return; }
+        if (Episodes.introVisible())      { showPill(I18n.t('player.skip_intro'), 'intro'); return; }
+        if (Episodes.outroVisible())      { showPill(I18n.t('player.next_ok'), 'next');  return; }
         hidePill();
     }
 
@@ -332,7 +332,7 @@
         if (!nextBtn) return;
         var has = (typeof Episodes !== 'undefined') && Episodes.hasNext();
         nextBtn.style.display = has ? '' : 'none';
-        if (has) nextBtn.title = 'Next episode — ' + Episodes.nextLabel();
+        if (has) nextBtn.title = I18n.t('player.next_title', { label: Episodes.nextLabel() });
     }
     syncNextButton();
     /* webOS apps already run fullscreen, and the native Fullscreen API
@@ -445,10 +445,10 @@
         };
     }
 
-    var SUB_POS_NAMES  = ['Default', 'Raised', 'Higher', 'Upper', 'Middle'];
-    var SUB_SIZES      = [['md', 'Normal'], ['lg', 'Large'], ['xl', 'Larger']];
-    var SUB_STYLES     = [['shadow', 'Shadow'], ['box', 'Boxed'], ['plain', 'Plain']];
-    var SUB_COLOURS    = [['white', 'White'], ['yellow', 'Yellow'], ['cyan', 'Cyan']];
+    var SUB_POS_NAMES  = [I18n.t('subs.pos_default'), I18n.t('subs.pos_raised'), I18n.t('subs.pos_higher'), I18n.t('subs.pos_upper'), I18n.t('subs.pos_middle')];
+    var SUB_SIZES      = [['md', I18n.t('subs.size_md')], ['lg', I18n.t('subs.size_lg')], ['xl', I18n.t('subs.size_xl')]];
+    var SUB_STYLES     = [['shadow', I18n.t('subs.style_shadow')], ['box', I18n.t('subs.style_box')], ['plain', I18n.t('subs.style_plain')]];
+    var SUB_COLOURS    = [['white', I18n.t('subs.colour_white')], ['yellow', I18n.t('subs.colour_yellow')], ['cyan', I18n.t('subs.colour_cyan')]];
     var SPEEDS         = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
     function cycleIndex(list, current, dir) {
@@ -480,7 +480,7 @@
             subsOptions.push({
                 kind: 'note',
                 label: (window.player && player.audioUnavailableReason)
-                    ? player.audioUnavailableReason() : 'No alternative audio tracks.'
+                    ? player.audioUnavailableReason() : I18n.t('player.no_alt_audio')
             });
         }
     }
@@ -497,10 +497,10 @@
             subsOptions.push({
                 kind: 'note',
                 label: (window.player && player.subsUnavailableReason)
-                    ? player.subsUnavailableReason() : 'No subtitles found for this title.'
+                    ? player.subsUnavailableReason() : I18n.t('subs.none_for_title')
             });
         }
-        subsOptions.push({ kind: 'track', label: 'Off', track: 'off' });
+        subsOptions.push({ kind: 'track', label: I18n.t('subs.off'), track: 'off' });
         subs.forEach(function (t) { subsOptions.push({ kind: 'track', label: t.label, track: t }); });
 
         /* Online search is now offered on EVERY title, because at least one
@@ -510,7 +510,7 @@
            the only thing on the menu that can actually produce a subtitle, and
            it used to be hidden behind a key the user had not registered for. */
         if (searchProviders().length) {
-            subsOptions.push({ kind: 'action', label: 'Search online…', action: 'os', sep: true });
+            subsOptions.push({ kind: 'action', label: I18n.t('subs.search_online'), action: 'os', sep: true });
             /* Assrt indexes Chinese subtitles densely and English ones sparsely,
                so on an English title the free provider alone often disappoints.
                Say so HERE rather than letting the user conclude search is
@@ -518,47 +518,45 @@
             if (typeof OpenSubtitles === 'undefined' || !OpenSubtitles.configured()) {
                 subsOptions.push({
                     kind: 'note',
-                    label: 'Searching Assrt, which is strongest on Chinese subtitles. ' +
-                           'For English, add a free OpenSubtitles API key in Settings → Subtitles ' +
-                           'and both are searched together.'
+                    label: I18n.t('subs.assrt_note')
                 });
             }
         }
 
-        subsOptions.push({ kind: 'header', label: 'Timing', sep: true });
-        subsOptions.push(stepper('Delay',
+        subsOptions.push({ kind: 'header', label: I18n.t('subs.timing'), sep: true });
+        subsOptions.push(stepper(I18n.t('subs.delay'),
             function () { return fmtDelay(player.getSubDelay()); },
             function (dir) { player.setSubDelay(player.getSubDelay() + dir * 0.25); },
             { reset: function () { player.setSubDelay(0); },
-              hint: 'Subtitles too early? Increase. Too late? Decrease.' }));
+              hint: I18n.t('subs.delay_hint') }));
 
-        subsOptions.push({ kind: 'header', label: 'Appearance', sep: true });
-        subsOptions.push(stepper('Position',
-            function () { return SUB_POS_NAMES[player.getSubPosition()] || 'Default'; },
+        subsOptions.push({ kind: 'header', label: I18n.t('subs.appearance'), sep: true });
+        subsOptions.push(stepper(I18n.t('subs.position'),
+            function () { return SUB_POS_NAMES[player.getSubPosition()] || SUB_POS_NAMES[0]; },
             function (dir) { player.setSubPosition(player.getSubPosition() + dir); },
             { reset: function () { player.setSubPosition(0); } }));
 
-        subsOptions.push(stepper('Text size',
+        subsOptions.push(stepper(I18n.t('subs.text_size'),
             function () {
                 var v = player.getSubSize();
                 for (var i = 0; i < SUB_SIZES.length; i++) if (SUB_SIZES[i][0] === v) return SUB_SIZES[i][1];
-                return 'Normal';
+                return SUB_SIZES[0][1];
             },
             function (dir) { player.applySubSize(SUB_SIZES[cycleIndex(SUB_SIZES, player.getSubSize(), dir)][0]); }));
 
-        subsOptions.push(stepper('Style',
+        subsOptions.push(stepper(I18n.t('subs.style'),
             function () {
                 var v = player.getSubStyle();
                 for (var i = 0; i < SUB_STYLES.length; i++) if (SUB_STYLES[i][0] === v) return SUB_STYLES[i][1];
-                return 'Shadow';
+                return SUB_STYLES[0][1];
             },
             function (dir) { player.applySubStyle(SUB_STYLES[cycleIndex(SUB_STYLES, player.getSubStyle(), dir)][0]); }));
 
-        subsOptions.push(stepper('Colour',
+        subsOptions.push(stepper(I18n.t('subs.colour'),
             function () {
                 var v = player.getSubColour();
                 for (var i = 0; i < SUB_COLOURS.length; i++) if (SUB_COLOURS[i][0] === v) return SUB_COLOURS[i][1];
-                return 'White';
+                return SUB_COLOURS[0][1];
             },
             function (dir) { player.applySubColour(SUB_COLOURS[cycleIndex(SUB_COLOURS, player.getSubColour(), dir)][0]); }));
     }
@@ -574,18 +572,18 @@
            there has to be a way back — otherwise one bad jump follows you
            through a whole season. Only offered once something is remembered. */
         if (typeof Episodes !== 'undefined' && Episodes.hasLearnedIntro()) {
-            subsOptions.push({ kind: 'header', label: 'Intro skip' });
-            subsOptions.push({ kind: 'action', label: '↺  Forget this series’ intro skip', action: 'forget-intro' });
+            subsOptions.push({ kind: 'header', label: I18n.t('player.intro_skip') });
+            subsOptions.push({ kind: 'action', label: '↺  ' + I18n.t('player.forget_intro'), action: 'forget-intro' });
             subsOptions.push({ kind: 'note', label:
-                'Skip intro currently jumps to a point you chose earlier. Forget it to go back to the default jump.' });
-            subsOptions.push({ kind: 'header', label: 'Speed', sep: true });
+                I18n.t('player.forget_intro_note') });
+            subsOptions.push({ kind: 'header', label: I18n.t('player.speed'), sep: true });
         }
 
         if (window.player && player.speedSupported && !player.speedSupported()) {
-            subsOptions.push({ kind: 'note', label: "This TV's player doesn't support changing playback speed." });
+            subsOptions.push({ kind: 'note', label: I18n.t('player.speed_unsupported') });
             return;
         }
-        subsOptions.push(stepper('Speed',
+        subsOptions.push(stepper(I18n.t('player.speed'),
             function () {
                 var r = player.getSpeed();
                 return (r === 1 ? '1' : String(r)) + '×';
@@ -596,18 +594,19 @@
                 i = Math.max(0, Math.min(SPEEDS.length - 1, i + dir));
                 player.setSpeed(SPEEDS[i]);
             },
-            { reset: function () { player.setSpeed(1); }, hint: 'OK resets to normal speed.' }));
+            { reset: function () { player.setSpeed(1); }, hint: I18n.t('player.speed_hint') }));
     }
 
     function isCurrentOpt(opt) {
         if (opt.kind === 'audio') return !!opt.current;
-        if (opt.kind === 'track') return (opt.label || '').toLowerCase() === activeSubLabel;
+        if (opt.kind === 'track') return opt.track === 'off' ? activeSubLabel === 'off'
+                                                    : (opt.label || '').toLowerCase() === activeSubLabel;
         return false;
     }
 
-    function openAudioMenu() { menuMode = 'audio'; buildAudioOptions();  renderMenu('Audio'); }
-    function openSubsMenu()  { menuMode = 'subs';  buildSubsOptions();   renderMenu('Subtitles'); }
-    function openSpeedMenu() { menuMode = 'speed'; buildSpeedOptions();  renderMenu('Playback'); }
+    function openAudioMenu() { menuMode = 'audio'; buildAudioOptions();  renderMenu(I18n.t('player.menu_audio')); }
+    function openSubsMenu()  { menuMode = 'subs';  buildSubsOptions();   renderMenu(I18n.t('player.menu_subs')); }
+    function openSpeedMenu() { menuMode = 'speed'; buildSpeedOptions();  renderMenu(I18n.t('player.menu_playback')); }
 
     /* ── OpenSubtitles search ─────────────────────────────────────────────────
        Runs inside the same popup as a third mode. Search is cheap; downloading
@@ -688,8 +687,8 @@
     function openOsSearch() {
         menuMode = 'os';
         _searchErrors = [];
-        subsOptions = [{ kind: 'note', label: 'Searching…' }];
-        renderMenu('Online subtitles');
+        subsOptions = [{ kind: 'note', label: I18n.t('subs.searching') }];
+        renderMenu(I18n.t('player.menu_online'));
 
         var q = {
             title:   meta && (meta.search_name || meta.name) ? (meta.search_name || meta.name) : (title || ''),
@@ -700,8 +699,8 @@
             episode: (meta && meta.episode) || ''
         };
         if (!q.title && !q.imdbId && !q.tmdbId) {
-            subsOptions = [{ kind: 'note', label: 'Nothing to search for — this title has no name.' }];
-            renderMenu('Online subtitles');
+            subsOptions = [{ kind: 'note', label: I18n.t('subs.no_name') }];
+            renderMenu(I18n.t('player.menu_online'));
             return;
         }
 
@@ -715,9 +714,9 @@
                    instead and the claim is dropped entirely. */
                 var why;
                 if (!_searchOk && _searchErrors.length) {
-                    why = 'Could not search: ' + _searchErrors.join('  ·  ');
+                    why = I18n.t('subs.search_error', { msg: _searchErrors.join('  ·  ') });
                 } else {
-                    why = 'No subtitles found for "' + q.title + '".';
+                    why = I18n.t('subs.none_for_q', { q: q.title });
                     if (_searchErrors.length) why += '  ' + _searchErrors.join('  ·  ');
                 }
                 subsOptions = [{ kind: 'note', label: why }];
@@ -747,17 +746,17 @@
                     };
                 });
             }
-            renderMenu('Online subtitles');
+            renderMenu(I18n.t('player.menu_online'));
         })['catch'](function (err) {
             if (menuMode !== 'os') return;
-            subsOptions = [{ kind: 'note', label: (err && err.message) ? err.message : 'Search failed.' }];
-            renderMenu('Online subtitles');
+            subsOptions = [{ kind: 'note', label: (err && err.message) ? err.message : I18n.t('subs.search_failed') }];
+            renderMenu(I18n.t('player.menu_online'));
         });
     }
 
     function downloadOsSubtitle(opt) {
-        subsOptions = [{ kind: 'note', label: 'Downloading subtitle…' }];
-        renderMenu('Online subtitles');
+        subsOptions = [{ kind: 'note', label: I18n.t('subs.downloading') }];
+        renderMenu(I18n.t('player.menu_online'));
 
         var api = (opt.provider === 'assrt' && typeof Assrt !== 'undefined') ? Assrt : OpenSubtitles;
         api.download(opt.fileId, opt.lang).then(function (res) {
@@ -795,14 +794,14 @@
                     }
                     closeSubs();
                 } else {
-                    subsOptions = [{ kind: 'note', label: 'Downloaded, but the subtitle file could not be read.' }];
-                    renderMenu('Online subtitles');
+                    subsOptions = [{ kind: 'note', label: I18n.t('subs.unreadable') }];
+                    renderMenu(I18n.t('player.menu_online'));
                 }
             });
         })['catch'](function (err) {
             if (menuMode !== 'os') return;
-            subsOptions = [{ kind: 'note', label: (err && err.message) ? err.message : 'Download failed.' }];
-            renderMenu('Online subtitles');
+            subsOptions = [{ kind: 'note', label: (err && err.message) ? err.message : I18n.t('subs.download_failed') }];
+            renderMenu(I18n.t('player.menu_online'));
         });
     }
 
@@ -948,8 +947,8 @@
         subsTitle.textContent = opt.hint || menuTitleFor(menuMode);
     }
     function menuTitleFor(mode) {
-        return mode === 'audio' ? 'Audio' : mode === 'speed' ? 'Playback'
-             : mode === 'os'    ? 'Online subtitles' : 'Subtitles';
+        return mode === 'audio' ? I18n.t('player.menu_audio') : mode === 'speed' ? I18n.t('player.menu_playback')
+             : mode === 'os'    ? I18n.t('player.menu_online') : I18n.t('player.menu_subs');
     }
 
     function applyTrackChoice() {
@@ -961,7 +960,7 @@
             Episodes.forgetIntro();
             refreshPill();
             buildSpeedOptions();
-            renderMenu('Playback');
+            renderMenu(I18n.t('player.menu_playback'));
             return;
         }
         if (opt.kind === 'os') { downloadOsSubtitle(opt); return; }
@@ -983,7 +982,7 @@
             }
         } else if (opt.kind === 'track') {
             if (window.player && player.setSubtitle) player.setSubtitle(opt.track);
-            activeSubLabel = (opt.label || 'off').toLowerCase();
+            activeSubLabel = opt.track === 'off' ? 'off' : (opt.label || 'off').toLowerCase();
             rememberTrack('sub', activeSubLabel);
         }
         closeSubs();
@@ -1197,8 +1196,8 @@
                slow panel is well past both of them. Idempotent, so running it
                again here costs nothing. */
             restoreTrackPreferences();
-            if (subsOpen && menuMode === 'subs') { buildSubsOptions(); renderMenu('Subtitles'); }
-            else if (subsOpen && menuMode === 'audio') { buildAudioOptions(); renderMenu('Audio'); }
+            if (subsOpen && menuMode === 'subs') { buildSubsOptions(); renderMenu(I18n.t('player.menu_subs')); }
+            else if (subsOpen && menuMode === 'audio') { buildAudioOptions(); renderMenu(I18n.t('player.menu_audio')); }
         };
     }
 }());

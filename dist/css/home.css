@@ -37,3 +37,4 @@ html.no-flex-gap .home-tile-small-text > * + *{margin-top:0.25rem}
 .home-tile-main{width:auto;-webkit-flex:0 1 30rem;flex:0 1 30rem;min-width:0}
 .home-tile-col{-webkit-flex:0 1 20rem;flex:0 1 20rem;min-width:0}
 .home-tile-small{width:100%}
+.home-tile-icon > .ico{display:block}

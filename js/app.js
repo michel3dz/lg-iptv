@@ -54,14 +54,14 @@ async function _initAppM3U(setStatus) {
     const cached = m3uLoadCache(url);
     if (cached) {
         allChannels = cached.channels;
-        setStatus(`${allChannels.length} channels (cached)`);
+        setStatus(I18n.t('livetv.channels_cached', { n: allChannels.length }));
         _bootUI(cached.categories, cached.epgUrl);
         // Refresh in background. An empty or failed refresh keeps the cached
         // list on screen rather than wiping it — same rule as Xtream below.
         m3uFetchPlaylist(url).then(parsed => {
             if (!parsed.channels.length) return;
             allChannels = parsed.channels;
-            setStatus(`${allChannels.length} channels`);
+            setStatus(I18n.t('livetv.channels', { n: allChannels.length }));
             m3uSaveCache(url, parsed);
             renderCategories(parsed.categories);
             updateSidebarActive();
@@ -71,23 +71,23 @@ async function _initAppM3U(setStatus) {
     }
 
     try {
-        setStatus("Loading playlist…");
+        setStatus(I18n.t('livetv.loading_playlist'));
         const parsed = await m3uGetChannelsAndCategories(m3uCfg);
-        if (!parsed.channels.length) { setStatus("ERR: 0 channels in playlist", true); return; }
+        if (!parsed.channels.length) { setStatus(I18n.t('livetv.err_empty_playlist'), true); return; }
         allChannels = parsed.channels;
-        setStatus(`${allChannels.length} channels`);
+        setStatus(I18n.t('livetv.channels', { n: allChannels.length }));
         m3uSaveCache(url, parsed);
         _bootUI(parsed.categories, parsed.epgUrl);
     } catch (err) { setStatus("ERR: " + err.message, true); }
 }
 
 async function _initAppXtream(setStatus) {
-    setStatus("Loading config…");
+    setStatus(I18n.t('livetv.loading_config'));
     try { cfg = await xtreamLoadConfig(); }
     catch (err) { setStatus("ERR: " + err.message, true); return; }
 
     if (!cfg?.server_url) {
-        setStatus("No server configured — redirecting to Settings…", false);
+        setStatus(I18n.t('livetv.no_server_redirect'), false);
         setTimeout(() => { window.location.href = "../pages/settings.html"; }, 1800);
         return;
     }
@@ -98,7 +98,7 @@ async function _initAppXtream(setStatus) {
 
     if (cachedCh) {
         allChannels = cachedCh;
-        setStatus(`${allChannels.length} channels (cached)`);
+        setStatus(I18n.t('livetv.channels_cached', { n: allChannels.length }));
         _bootUI(categories);
 
         /* Background refresh. Both guards on `.length` are load-bearing:
@@ -111,7 +111,7 @@ async function _initAppXtream(setStatus) {
         xtreamGetLiveChannels(cfg).then(fresh => {
             if (!fresh.length) return;
             allChannels = fresh;
-            setStatus(`${allChannels.length} channels`);
+            setStatus(I18n.t('livetv.channels', { n: allChannels.length }));
             saveChannelCache(fresh, categories);
             if (xmltvCache && xmltvCache.programmes) mergeXMLTVIntoEpgCache();
             _keepScrollOnApply = true;   // a refresh must not throw the user back to row 1
@@ -134,7 +134,7 @@ async function _initAppXtream(setStatus) {
         return;
     }
 
-    setStatus("Logging in…");
+    setStatus(I18n.t('livetv.logging_in'));
     try {
         const login = await xtreamLogin(cfg);
         /* Three outcomes, not two: authenticated, the panel answered and said
@@ -142,17 +142,17 @@ async function _initAppXtream(setStatus) {
            middle one used to fall through as a success and reappear later as
            "0 channels returned". */
         if (login && login.authFailed) { setStatus("ERR: " + login.message, true); return; }
-        if (!login) { setStatus("ERR: Could not reach any server for this profile", true); return; }
+        if (!login) { setStatus(I18n.t('livetv.err_no_server_reached'), true); return; }
         // Update cfg with the resolved server_url (the URL that actually worked)
         cfg = login.cfg;
     } catch (err) { setStatus("ERR: " + err.message, true); return; }
 
     try {
-        setStatus("Fetching channels…");
+        setStatus(I18n.t('livetv.fetching_channels'));
         const [channels, cats] = await Promise.all([xtreamGetLiveChannels(cfg), xtreamGetCategories(cfg)]);
-        if (!channels.length) { setStatus("ERR: 0 channels returned", true); return; }
+        if (!channels.length) { setStatus(I18n.t('livetv.err_no_channels'), true); return; }
         allChannels = channels; categories = cats;
-        setStatus(`${allChannels.length} channels`);
+        setStatus(I18n.t('livetv.channels', { n: allChannels.length }));
         saveChannelCache(channels, categories);
         _bootUI(categories);
     } catch (err) { setStatus("ERR: " + err.message, true); }
@@ -189,13 +189,13 @@ async function selectChannel(ch) {
     currentChannel = ch;
     const _selSid = String(ch.stream_id);
     rowCache.forEach((entry, sid) => entry.row.classList.toggle("selected", sid === _selSid));
-    document.getElementById("preview-channel-name").textContent = ch.name || "Unknown";
-    document.getElementById("pip-channel-name").textContent     = ch.name || "Unknown";
+    document.getElementById("preview-channel-name").textContent = ch.name || I18n.t('common.unknown');
+    document.getElementById("pip-channel-name").textContent     = ch.name || I18n.t('common.unknown');
     const playUrl = ch._source === "m3u" ? m3uBuildLiveURL(ch) : xtreamBuildLiveURL(cfg, ch.stream_id);
     // The key lets the player remember which engine actually worked for THIS
     // channel, so a 4K/HEVC channel that only plays on HLS starts there.
     player.play(playUrl, { key: "ch:" + ch.stream_id });
-    setEPG("now", "Loading…", "", ""); setEPG("next", "—", "", "");
+    setEPG("now", I18n.t('common.loading'), "", ""); setEPG("next", "—", "", "");
     document.getElementById("epg-bar-fill").style.width = "0%";
     showPreviewInfo();
     showOSD();  // immediate banner on channel switch — EPG data populated below
@@ -214,7 +214,7 @@ async function selectChannel(ch) {
         epgCache[ch.stream_id] = listings;
         patchEpgStrip(ch.stream_id); scheduleEpgSave();
     }
-    if (!listings?.length) { setEPG("now", "No EPG data", "", ""); showOSD(); return; }
+    if (!listings?.length) { setEPG("now", I18n.t('livetv.no_epg'), "", ""); showOSD(); return; }
 
     // The user may have moved on while the guide was loading; painting this
     // channel's programme over the next one's would put the wrong title up.

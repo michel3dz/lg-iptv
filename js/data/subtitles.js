@@ -72,7 +72,12 @@ window.Subs = (function () {
     function langName(code) {
         if (!code) return '';
         var c = String(code).toLowerCase().replace(/[_-].*$/, '');   // en-GB → en
-        return LANG_NAMES[c] || String(code).toUpperCase();
+        var n = LANG_NAMES[c];
+        if (!n) return String(code).toUpperCase();
+        /* Shown in menus, so in the interface language; the English name is
+           the key (lang.portuguese, lang.english, …). */
+        var key = 'lang.' + n.toLowerCase().replace(/[^a-z]+/g, '_').replace(/^_|_$/g, '');
+        return (typeof I18n !== 'undefined' && I18n.has(key)) ? I18n.t(key) : n;
     }
 
     /* ── Shape detection ──────────────────────────────────────────────────── */
@@ -172,7 +177,7 @@ window.Subs = (function () {
                     index: s.index,
                     lang:  lang,
                     codec: s.codec_name || s.codec || '',
-                    label: titleFrom(s) || langName(lang) || ('Track ' + (out.embedded.length + 1)),
+                    label: titleFrom(s) || langName(lang) || I18n.t('audio.track_n', { n: out.embedded.length + 1 }),
                     forced: !!(s.disposition && s.disposition.forced)
                 });
             } else {
@@ -187,7 +192,7 @@ window.Subs = (function () {
         return {
             url:   abs,
             lang:  lang || guessLangFromUrl(abs),
-            label: title || langName(lang || guessLangFromUrl(abs)) || 'Subtitles'
+            label: title || langName(lang || guessLangFromUrl(abs)) || I18n.t('player.menu_subs')
         };
     }
 
@@ -535,7 +540,7 @@ window.Subs = (function () {
         }).then(function (found) {
             var out = [];
             for (var j = 0; j < found.length; j++) {
-                out.push({ url: found[j], lang: guessLangFromUrl(found[j]), label: 'Subtitles (file)' });
+                out.push({ url: found[j], lang: guessLangFromUrl(found[j]), label: I18n.t('subs.file') });
             }
             return out;
         });
@@ -556,41 +561,29 @@ window.Subs = (function () {
            title and this text can finally point at something that is always
            there. */
         var fallback = opts.hasOpenSubtitles
-            ? 'use “Search online…” below'
-            : 'use “Search online…” below (and add a free OpenSubtitles API key in ' +
-              'Settings → Subtitles for better English results)';
+            ? I18n.t('subs.fallback')
+            : I18n.t('subs.fallback_os');
 
         if (r.embedded.length) {
             var names = [];
             for (var i = 0; i < r.embedded.length && i < 4; i++) {
-                names.push(r.embedded[i].label || langName(r.embedded[i].lang) || 'Unknown');
+                names.push(r.embedded[i].label || langName(r.embedded[i].lang) || I18n.t('common.unknown'));
             }
             var list = names.join(', ') + (r.embedded.length > 4 ? ', …' : '');
-            var msg = 'Your provider lists ' + r.embedded.length + ' subtitle track' +
-                      (r.embedded.length === 1 ? '' : 's') + ' (' + list + ') built into this video, ' +
-                      'not as separate files.';
-            if (opts.hasHlsTier) {
-                msg += ' Press RED to try the HLS player, which reads tracks in software — ' +
-                       'otherwise ' + fallback + '.';
-            } else {
-                msg += " This TV's decoder keeps those to itself, so " + fallback + '.';
-            }
+            var msg = I18n.t('subs.why_embedded', { n: r.embedded.length, list: list });
+            msg += ' ' + I18n.t(opts.hasHlsTier ? 'subs.why_embedded_hls' : 'subs.why_embedded_native', { fallback: fallback });
             return msg;
         }
 
         if (r.failed && r.requested > 0 && r.failed >= r.requested) {
-            return 'Your provider listed ' + r.requested + ' subtitle file' +
-                   (r.requested === 1 ? '' : 's') + ' for this title, but ' +
-                   (r.requested === 1 ? 'it' : 'they') + " couldn't be downloaded — " + fallback + '.';
+            return I18n.t('subs.why_failed', { n: r.requested, fallback: fallback });
         }
 
         if (r.unknown) {
-            return 'Your provider returned ' + r.unknown + ' subtitle entr' +
-                   (r.unknown === 1 ? 'y' : 'ies') + ' this app could not read — ' + fallback + '.';
+            return I18n.t('subs.why_unknown', { n: r.unknown, fallback: fallback });
         }
 
-        return 'Your provider supplies no subtitles for this title. ' +
-               'Most embed them in the video instead — ' + fallback + '.';
+        return I18n.t('subs.why_none', { fallback: fallback });
     }
 
     /* ── Diagnostics ──────────────────────────────────────────────────────────

@@ -28,7 +28,7 @@ function m3uLoadConfig() {
     const stored = Store.get("iptv_m3u_config", null);
     if (stored?.playlist_url) return Promise.resolve(stored);
     if (window.IPTV_M3U_CONFIG?.playlist_url) return Promise.resolve(window.IPTV_M3U_CONFIG);
-    return Promise.reject(new Error("No M3U playlist URL configured"));
+    return Promise.reject(new Error(I18n.t('m3u.no_url')));
 }
 
 // ── Disk cache ────────────────────────────────────────────────────────────────
@@ -117,10 +117,10 @@ function m3uParse(text) {
 
         // This line is a URL — pair with the preceding #EXTINF
         if (extinf) {
-            const name     = _extinfName(extinf) || _parseAttr(extinf, "tvg-name") || "Unknown";
+            const name     = _extinfName(extinf) || _parseAttr(extinf, "tvg-name") || I18n.t('common.unknown');
             const tvgId    = _parseAttr(extinf, "tvg-id")    || _parseAttr(extinf, "tvg-name") || name;
             const logo     = _parseAttr(extinf, "tvg-logo");
-            const group    = _parseAttr(extinf, "group-title") || extgrp || "Uncategorised";
+            const group    = _parseAttr(extinf, "group-title") || extgrp || I18n.t('m3u.uncategorised');
 
             if (!catSet.has(group)) catSet.set(group, String(catSet.size + 1));
             const categoryId = catSet.get(group);
@@ -156,7 +156,7 @@ async function m3uFetchPlaylist(url) {
     const text = await Net.text(url, { timeout: M3U_TIMEOUT_MS });
     // A playlist without the #EXTM3U header is common enough to accept; one
     // without a single #EXTINF is an HTML error page or a login wall.
-    if (text.indexOf("#EXTINF") === -1) throw new Error("Not a valid M3U playlist");
+    if (text.indexOf("#EXTINF") === -1) throw new Error(I18n.t('m3u.invalid'));
     return m3uParse(text);
 }
 

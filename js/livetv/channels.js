@@ -175,9 +175,16 @@ function _vsRender() {
 
    Entries are dropped oldest-first — Map preserves insertion order — and only
    ones that are neither on screen nor the playing channel, so reuse still works
-   for everything within scrolling distance. The cap is generous because a row
-   is cheap next to re-decoding its logo; it only has to be bounded. */
-const ROW_CACHE_MAX = 240;
+   for everything within scrolling distance.
+
+   The cap was 240. Providers' logos are often 500–1000 px PNGs (1–4 MB each
+   once decoded), and 240 of them held off screen is several hundred MB — on
+   webOS 3 that alone gets the app restarted for memory. About 20 rows are on
+   screen with the overscan, so 80 still covers a few screens of scrolling
+   back without re-decoding. An evicted row's logo is pointed at a 1×1 gif so
+   its bitmap is released now, not whenever the row is garbage collected. */
+const ROW_CACHE_MAX = 80;
+const BLANK_LOGO = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 
 function _vsEvictRows(needed) {
     if (rowCache.size <= ROW_CACHE_MAX) return;
@@ -187,7 +194,11 @@ function _vsEvictRows(needed) {
         if (sid === keep || needed.has(sid)) continue;
         const entry = rowCache.get(sid);
         const row = entry && entry.row;
-        if (row && row.parentNode) row.parentNode.removeChild(row);
+        if (row) {
+            const logo = row.querySelector("img.ch-logo-static");
+            if (logo) { logo.onerror = null; logo.src = BLANK_LOGO; }
+            if (row.parentNode) row.parentNode.removeChild(row);
+        }
         rowCache.delete(sid);
     }
 }
@@ -231,7 +242,7 @@ function _buildRow(ch, sid) {
     const nameEpgWrap = document.createElement("div");
     nameEpgWrap.className = "tl-name-epg-wrap";
     const nd = document.createElement("div");
-    nd.className = "ch-name"; nd.textContent = ch.name || "Unknown";
+    nd.className = "ch-name"; nd.textContent = ch.name || I18n.t('common.unknown');
     const epgStrip = document.createElement("div");
     epgStrip.className = "tl-epg-strip"; epgStrip.dataset.sid = sid;
     nameEpgWrap.appendChild(nd);
@@ -269,12 +280,12 @@ function _buildRow(ch, sid) {
     const reorder = document.createElement("div");
     reorder.className = "fav-reorder";
     const upBtn = document.createElement("button");
-    upBtn.className = "reorder-btn reorder-up"; upBtn.setAttribute("aria-label", "Move up");
+    upBtn.className = "reorder-btn reorder-up"; upBtn.setAttribute("aria-label", I18n.t('livetv.move_up'));
     upBtn.innerHTML = `<svg viewBox="0 0 10 6" width="10" height="6"><polyline points="1,5 5,1 9,5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     upBtn.setAttribute("tabindex", "-1");
     upBtn.addEventListener("click", e => { e.stopPropagation(); _reorderAndRefocus(sid, -1, "reorder-up"); });
     const dnBtn = document.createElement("button");
-    dnBtn.className = "reorder-btn reorder-dn"; dnBtn.setAttribute("aria-label", "Move down");
+    dnBtn.className = "reorder-btn reorder-dn"; dnBtn.setAttribute("aria-label", I18n.t('livetv.move_down'));
     dnBtn.innerHTML = `<svg viewBox="0 0 10 6" width="10" height="6"><polyline points="1,1 5,5 9,1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     dnBtn.setAttribute("tabindex", "-1");
     dnBtn.addEventListener("click", e => { e.stopPropagation(); _reorderAndRefocus(sid, 1, "reorder-down"); });
@@ -336,15 +347,15 @@ function _doApply() {
         const isFavView = activeCategory === "favs";
         let empty;
         if (!isFavView) {
-            empty = "No channels found";
+            empty = I18n.t('livetv.empty_none');
         } else if (activeFavGroup.indexOf("cat:") === 0) {
             // A starred category resolves live, so an empty one means the
             // provider's category is empty right now — not a user mistake.
-            empty = "This category has no channels at the moment";
+            empty = I18n.t('livetv.empty_category');
         } else if (activeFavGroup !== "all") {
-            empty = "No channels in this group — assign channels using the + button";
+            empty = I18n.t('livetv.empty_group');
         } else {
-            empty = "No favourites yet — press ★ on any channel, or on a whole category in the sidebar";
+            empty = I18n.t('livetv.empty_favs');
         }
         container.innerHTML = `<div class="no-results">${empty}</div>`;
         renderTimelineHeader(); return;

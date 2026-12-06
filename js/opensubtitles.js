@@ -51,17 +51,17 @@ window.OpenSubtitles = (function () {
     /* Turns an HTTP failure into something a user can act on, rather than
        "HTTP 401" which tells them nothing about which field is wrong. */
     function describeError(status, body) {
-        if (status === 401 || status === 403) return 'OpenSubtitles rejected the API key. Check it in Settings → Subtitles.';
-        if (status === 406) return 'Download quota reached for today. Add your OpenSubtitles login in Settings → Subtitles to raise it.';
-        if (status === 429) return 'Too many requests — wait a moment and try again.';
-        if (status >= 500)  return 'OpenSubtitles is having trouble (server error ' + status + ').';
+        if (status === 401 || status === 403) return I18n.t('os.err_key');
+        if (status === 406) return I18n.t('os.err_quota');
+        if (status === 429) return I18n.t('os.err_rate');
+        if (status >= 500)  return I18n.t('os.err_server', { status: status });
         if (body && body.message) return String(body.message);
-        return 'OpenSubtitles request failed (HTTP ' + status + ').';
+        return I18n.t('os.err_http', { status: status });
     }
 
     function request(path, opts) {
         opts = opts || {};
-        if (!configured()) return Promise.reject(new Error('No OpenSubtitles API key set. Add one in Settings → Subtitles.'));
+        if (!configured()) return Promise.reject(new Error(I18n.t('os.err_no_key')));
         /* Net.timed rather than bare fetch: without a timeout that actually
            fires (webOS 4/5 have no real AbortController) a slow API left the
            subtitle menu on "Searching…" indefinitely. */
@@ -282,7 +282,7 @@ window.OpenSubtitles = (function () {
                 body: JSON.stringify({ file_id: fileId })
             });
         }).then(function (data) {
-            if (!data || !data.link) throw new Error('OpenSubtitles returned no download link.');
+            if (!data || !data.link) throw new Error(I18n.t('os.err_no_link'));
             return {
                 url: data.link,
                 fileName: data.file_name || '',

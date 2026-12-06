@@ -21,7 +21,7 @@ function xtreamLoadConfig() {
         window.IPTV_CONFIG = cfg;
         return Promise.resolve(cfg);
     }
-    return Promise.reject(new Error('No Xtream profile configured'));
+    return Promise.reject(new Error(I18n.t('login.no_xtream')));
 }
 
 /* Try each candidate URL in turn until one answers. Returns { cfg, data } with
@@ -41,14 +41,14 @@ function _xtAuthProblem(result) {
     const info = result && result.user_info;
     if (!info) return null;                       // no user_info: not an auth reply, let it through
     if (Number(info.auth) !== 1) {
-        return 'Login rejected — check the username and password.';
+        return I18n.t('login.rejected');
     }
     const status = String(info.status || '').toLowerCase();
     if (status && status !== 'active') {
-        if (status === 'expired') return 'This subscription has expired.';
-        if (status === 'banned')  return 'This account has been banned by the provider.';
-        if (status === 'disabled') return 'This account has been disabled by the provider.';
-        return 'This account is not active (' + info.status + ').';
+        if (status === 'expired') return I18n.t('login.expired');
+        if (status === 'banned')  return I18n.t('login.banned');
+        if (status === 'disabled') return I18n.t('login.disabled');
+        return I18n.t('login.inactive', { status: info.status });
     }
     return null;
 }

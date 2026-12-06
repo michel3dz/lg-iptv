@@ -3,13 +3,15 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Settings — IPTV Player</title>
+    <title data-i18n="settings.settings_iptv_player">Settings — IPTV Player</title>
     <meta name="theme-color" content="#08090d" />
     <link rel="stylesheet" href="../dist/css/base.css" />
     <link rel="stylesheet" href="../dist/css/settings.css" />
     <!-- Blocking on purpose: detects the video pipeline and sets the UI scale
          before first paint. Must stay in <head> and must stay synchronous. -->
     <script src="../assets/boot.js"></script>
+    <script src="../assets/i18n.js"></script>
+    <script src="../assets/locales/en.js"></script>
 </head>
 <body>
 
@@ -17,32 +19,32 @@
     <div class="ambient-glow glow-a"></div>
     <div class="ambient-glow glow-b"></div>
 
-    <div id="settings-modal" role="dialog" aria-label="Settings">
+    <div id="settings-modal" role="dialog" aria-label="Settings" data-i18n-aria-label="settings.settings_modal_aria">
 
         <!-- Header -->
         <div id="modal-header">
-            <button id="back-btn" title="Back">
+            <button id="back-btn" title="Back" data-i18n-title="settings.back_btn_title">
                 <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
                     <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
             </button>
             <div id="modal-title">
-                <span class="title-text">IPTV <em>Settings</em></span>
+                <span class="title-text">IPTV <em data-i18n="settings.settings">Settings</em></span>
             </div>
         </div>
 
         <!-- Tab strip -->
         <div id="tab-strip" role="tablist">
-            <button class="tab-btn active" data-value="profiles" role="tab" aria-selected="true">Profiles</button>
-            <button class="tab-btn" data-value="display" role="tab" aria-selected="false">Display</button>
-            <button class="tab-btn" data-value="player"  role="tab" aria-selected="false">Player</button>
-            <button class="tab-btn" data-value="subtitles" role="tab" aria-selected="false">Subtitles</button>
-            <button class="tab-btn" data-value="epg"     role="tab" aria-selected="false">EPG</button>
-            <button class="tab-btn" data-value="livetv"  role="tab" aria-selected="false">Live TV</button>
-            <button class="tab-btn" data-value="vod"     role="tab" aria-selected="false">VOD</button>
-            <button class="tab-btn" data-value="cache"   role="tab" aria-selected="false">Cache</button>
-            <button class="tab-btn" data-value="updates" role="tab" aria-selected="false">Updates</button>
-            <button class="tab-btn" data-value="diag"    role="tab" aria-selected="false">Diagnostics</button>
+            <button class="tab-btn active" data-value="profiles" role="tab" aria-selected="true" data-i18n="settings.profiles">Profiles</button>
+            <button class="tab-btn" data-value="display" role="tab" aria-selected="false" data-i18n="settings.display">Display</button>
+            <button class="tab-btn" data-value="player"  role="tab" aria-selected="false" data-i18n="settings.player">Player</button>
+            <button class="tab-btn" data-value="subtitles" role="tab" aria-selected="false" data-i18n="settings.subtitles">Subtitles</button>
+            <button class="tab-btn" data-value="epg"     role="tab" aria-selected="false" data-i18n="settings.epg">EPG</button>
+            <button class="tab-btn" data-value="livetv"  role="tab" aria-selected="false" data-i18n="settings.live_tv">Live TV</button>
+            <button class="tab-btn" data-value="vod"     role="tab" aria-selected="false" data-i18n="settings.vod">VOD</button>
+            <button class="tab-btn" data-value="cache"   role="tab" aria-selected="false" data-i18n="settings.cache">Cache</button>
+            <button class="tab-btn" data-value="updates" role="tab" aria-selected="false" data-i18n="settings.updates">Updates</button>
+            <button class="tab-btn" data-value="diag"    role="tab" aria-selected="false" data-i18n="settings.diagnostics">Diagnostics</button>
         </div>
 
         <!-- Body row: panels on left, QR panel always on right -->
@@ -57,8 +59,8 @@
 
                         <!-- Left: profile list -->
                         <div id="profiles-sidebar">
-                            <div id="profiles-list" role="listbox" aria-label="Profiles"></div>
-                            <button class="settings-btn settings-btn-secondary" id="add-profile-btn">
+                            <div id="profiles-list" role="listbox" aria-label="Profiles" data-i18n-aria-label="settings.profiles_list_aria"></div>
+                            <button class="settings-btn settings-btn-secondary" id="add-profile-btn" data-i18n="settings.add_profile_btn">
                                 + New Profile
                             </button>
                         </div>
@@ -66,8 +68,8 @@
                         <!-- Right: editor -->
                         <div id="profile-editor">
                             <div id="editor-empty">
-                                <p>No profiles yet.<br>Create one to get started.</p>
-                                <button class="settings-btn settings-btn-primary" id="empty-add-profile-btn">
+                                <p data-i18n-html="settings.no_profiles_yet">No profiles yet.<br>Create one to get started.</p>
+                                <button class="settings-btn settings-btn-primary" id="empty-add-profile-btn" data-i18n="settings.empty_add_profile_btn">
                                     + New Profile
                                 </button>
                             </div>
@@ -77,16 +79,16 @@
                                 <!-- Profile name + delete -->
                                 <div id="editor-header">
                                     <div class="field-group" style="flex:1">
-                                        <label class="field-label" for="prof-name">Profile Name</label>
+                                        <label class="field-label" for="prof-name" data-i18n="settings.profile_name">Profile Name</label>
                                         <input class="settings-input" id="prof-name" type="text"
-                                               placeholder="e.g. My IPTV Service" spellcheck="false" autocomplete="off" />
+                                               placeholder="e.g. My IPTV Service" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.prof_name_placeholder"/>
                                     </div>
-                                    <button class="settings-btn settings-btn-danger" id="delete-profile-btn">Delete</button>
+                                    <button class="settings-btn settings-btn-danger" id="delete-profile-btn" data-i18n="settings.delete_profile_btn">Delete</button>
                                 </div>
 
                                 <!-- Source type toggle -->
                                 <div id="type-toggle">
-                                    <button class="type-btn type-active" id="type-xtream-btn">Xtream</button>
+                                    <button class="type-btn type-active" id="type-xtream-btn" data-i18n="settings.type_xtream_btn">Xtream</button>
                                     <button class="type-btn" id="type-m3u-btn">M3U</button>
                                 </div>
 
@@ -94,23 +96,23 @@
                                 <div id="xtream-fields">
                                     <div class="field-row">
                                         <div class="field-group">
-                                            <label class="field-label" for="prof-username">Username</label>
+                                            <label class="field-label" for="prof-username" data-i18n="settings.username">Username</label>
                                             <input class="settings-input" id="prof-username" type="text"
-                                                   placeholder="username" spellcheck="false" autocomplete="off" />
+                                                   placeholder="username" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.prof_username_placeholder"/>
                                         </div>
                                         <div class="field-group">
-                                            <label class="field-label" for="prof-password">Password</label>
+                                            <label class="field-label" for="prof-password" data-i18n="settings.password">Password</label>
                                             <input class="settings-input" id="prof-password" type="password"
-                                                   placeholder="password" autocomplete="off" />
+                                                   placeholder="password" autocomplete="off"  data-i18n-placeholder="settings.prof_password_placeholder"/>
                                         </div>
                                     </div>
 
                                     <div id="url-section">
-                                        <div class="field-label" style="margin-bottom:8px">
-                                            Server URLs <span class="field-hint">(tried in order)</span>
+                                        <div class="field-label" style="margin-bottom:8px" data-i18n="settings.server_urls">
+                                            Server URLs <span class="field-hint" data-i18n="settings.tried_in_order">(tried in order)</span>
                                         </div>
                                         <div id="url-list"></div>
-                                        <button class="settings-btn settings-btn-secondary" id="add-url-btn" style="margin-top:8px">
+                                        <button class="settings-btn settings-btn-secondary" id="add-url-btn" style="margin-top:8px" data-i18n="settings.add_url_btn">
                                             + Add URL
                                         </button>
                                     </div>
@@ -119,31 +121,31 @@
                                 <!-- M3U fields -->
                                 <div id="m3u-fields" style="display:none">
                                     <div class="field-group">
-                                        <label class="field-label" for="prof-m3u-url">Playlist URL</label>
+                                        <label class="field-label" for="prof-m3u-url" data-i18n="settings.playlist_url">Playlist URL</label>
                                         <input class="settings-input" id="prof-m3u-url" type="text"
-                                               placeholder="http://example.com/playlist.m3u8" spellcheck="false" />
+                                               placeholder="http://example.com/playlist.m3u8" spellcheck="false"  data-i18n-placeholder="settings.prof_m3u_url_placeholder"/>
                                     </div>
                                 </div>
 
                                 <!-- EPG (shared) -->
                                 <div id="prof-epg-section">
-                                    <div class="field-label" style="margin-bottom:8px">EPG <span class="field-hint">(optional)</span></div>
+                                    <div class="field-label" style="margin-bottom:8px" data-i18n="settings.epg">EPG <span class="field-hint" data-i18n="settings.optional">(optional)</span></div>
                                     <div class="field-group" style="margin-bottom:10px">
-                                        <label class="field-label" for="prof-epg-url">XMLTV URL</label>
+                                        <label class="field-label" for="prof-epg-url" data-i18n="settings.xmltv_url">XMLTV URL</label>
                                         <input class="settings-input" id="prof-epg-url" type="text"
-                                               placeholder="http://example.com/epg.xml" spellcheck="false" />
+                                               placeholder="http://example.com/epg.xml" spellcheck="false"  data-i18n-placeholder="settings.prof_epg_url_placeholder"/>
                                     </div>
                                     <div class="field-group">
-                                        <label class="field-label" for="prof-epg-match">Match channels by</label>
+                                        <label class="field-label" for="prof-epg-match" data-i18n="settings.match_channels_by">Match channels by</label>
                                         <select class="settings-input settings-select" id="prof-epg-match">
-                                            <option value="tvg-id">tvg-id / epg_channel_id</option>
-                                            <option value="name">Channel name</option>
+                                            <option value="tvg-id" data-i18n="settings.tvg_id_epg_channel_id">tvg-id / epg_channel_id</option>
+                                            <option value="name" data-i18n="settings.channel_name">Channel name</option>
                                         </select>
                                     </div>
                                 </div>
 
                                 <div id="editor-actions">
-                                    <button class="settings-btn settings-btn-primary" id="save-profile-btn">Save &amp; Connect</button>
+                                    <button class="settings-btn settings-btn-primary" id="save-profile-btn" data-i18n="settings.save_profile_btn">Save &amp; Connect</button>
                                     <div id="profile-status" class="settings-status"></div>
                                 </div>
 
@@ -154,39 +156,43 @@
 
                 <!-- Panel: Display -->
                 <div class="settings-panel" id="panel-display" role="tabpanel">
-                    <p class="panel-hint">
+                    <p class="panel-hint" data-i18n="settings.interface_size_scales_every_screen">
                         Interface size scales every screen — Live TV, VOD, Catch-up and this one.
                         It never changes the video itself, so fullscreen playback is unaffected.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-ui-scale">Interface size</label>
+                        <label class="field-label" for="cfg-ui-scale" data-i18n="settings.interface_size">Interface size</label>
                         <select class="settings-input settings-select" id="cfg-ui-scale"></select>
                     </div>
                     <div id="ui-scale-status" class="settings-status"></div>
+                    <div class="field-group">
+                        <label class="field-label" for="cfg-lang" data-i18n="settings.language">Language</label>
+                        <select class="settings-input settings-select" id="cfg-lang"></select>
+                    </div>
                 </div>
 
                 <!-- Panel: Player -->
                 <div class="settings-panel" id="panel-player" role="tabpanel">
-                    <p class="panel-hint">
+                    <p class="panel-hint" data-i18n="settings.streams_are_tried_with_each">
                         Streams are tried with each player in turn until one works. Pick a default
                         if one player is reliably better on your TV — it's tried first, and the
                         others still act as fallbacks. The RED button cycles players during playback.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-default-player">Default player</label>
+                        <label class="field-label" for="cfg-default-player" data-i18n="settings.default_player">Default player</label>
                         <select class="settings-input settings-select" id="cfg-default-player">
-                            <option value="auto">Automatic — try each in order</option>
-                            <option value="native">Native — TV decoder (HEVC, HDR, Dolby)</option>
-                            <option value="hls">HLS.js — software HLS (H.264 / AAC)</option>
-                            <option value="ts">Native TS — raw MPEG-TS</option>
-                            <option value="last">Remember last used (RED button)</option>
+                            <option value="auto" data-i18n="settings.automatic_try_each_in_order">Automatic — try each in order</option>
+                            <option value="native" data-i18n="settings.native_tv_decoder_hevc_hdr">Native — TV decoder (HEVC, HDR, Dolby)</option>
+                            <option value="hls" data-i18n="settings.hls_js_software_hls_h">HLS.js — software HLS (H.264 / AAC)</option>
+                            <option value="ts" data-i18n="settings.native_ts_raw_mpeg_ts">Native TS — raw MPEG-TS</option>
+                            <option value="last" data-i18n="settings.remember_last_used_red_button">Remember last used (RED button)</option>
                         </select>
                     </div>
                     <p class="panel-hint" id="player-last-hint" style="display:none"></p>
                     <div id="player-pref-status" class="settings-status"></div>
 
-                    <div class="cat-section-label" style="margin-top:0.5rem">Video output</div>
-                    <p class="panel-hint">
+                    <div class="cat-section-label" style="margin-top:0.5rem" data-i18n="settings.video_output">Video output</div>
+                    <p class="panel-hint" data-i18n="settings.older_lg_sets_draw_video">
                         Older LG sets draw video on a separate hardware layer that can't be
                         rounded or clipped, which shows up as a black Live&nbsp;TV preview box
                         with working sound. Compatibility mode draws the preview square and
@@ -195,16 +201,16 @@
                         you'd rather have the rounded corners back.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-pip-mode">Live TV preview rendering</label>
+                        <label class="field-label" for="cfg-pip-mode" data-i18n="settings.live_tv_preview_rendering">Live TV preview rendering</label>
                         <select class="settings-input settings-select" id="cfg-pip-mode">
-                            <option value="auto">Automatic — decide from the TV's browser</option>
-                            <option value="compat">Compatibility — square, unclipped preview</option>
-                            <option value="standard">Standard — rounded, composited preview</option>
+                            <option value="auto" data-i18n="settings.automatic_decide_from_the_tv">Automatic — decide from the TV's browser</option>
+                            <option value="compat" data-i18n="settings.compatibility_square_unclipped_preview">Compatibility — square, unclipped preview</option>
+                            <option value="standard" data-i18n="settings.standard_rounded_composited_preview">Standard — rounded, composited preview</option>
                         </select>
                     </div>
                     <p class="panel-hint" id="pip-mode-hint"></p>
 
-                    <p class="panel-hint">
+                    <p class="panel-hint" data-i18n="settings.multiview_the_blue_button_on">
                         Multiview (the BLUE button on Live&nbsp;TV) plays several channels at
                         once. Every TV has a limited number of video decoders — ask for more
                         than it has and the extra tiles stay black, sometimes taking the
@@ -212,12 +218,12 @@
                         2 below that. Lower it if tiles go black; raise it if your TV copes.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-mv-tiles">Multiview tiles</label>
+                        <label class="field-label" for="cfg-mv-tiles" data-i18n="settings.multiview_tiles">Multiview tiles</label>
                         <select class="settings-input settings-select" id="cfg-mv-tiles">
-                            <option value="0">Automatic — decide from the TV</option>
-                            <option value="2">2 — side by side</option>
-                            <option value="3">3 — one large, two small</option>
-                            <option value="4">4 — 2×2 grid</option>
+                            <option value="0" data-i18n="settings.automatic_decide_from_the_tv_2">Automatic — decide from the TV</option>
+                            <option value="2" data-i18n="settings.2_side_by_side">2 — side by side</option>
+                            <option value="3" data-i18n="settings.3_one_large_two_small">3 — one large, two small</option>
+                            <option value="4" data-i18n="settings.4_2_2_grid">4 — 2×2 grid</option>
                         </select>
                     </div>
                     <div id="pip-mode-status" class="settings-status"></div>
@@ -225,44 +231,44 @@
 
                 <!-- Panel: Subtitles -->
                 <div class="settings-panel" id="panel-subtitles" role="tabpanel">
-                    <p class="panel-hint">
+                    <p class="panel-hint" data-i18n="settings.how_subtitles_look_and_where">
                         How subtitles look, and where to get them when your provider doesn't
                         supply any. Position and timing are adjusted during playback instead —
                         press the subtitles button on the player, since both only make sense
                         while you can see the result.
                     </p>
 
-                    <div class="cat-section-label">Appearance</div>
+                    <div class="cat-section-label" data-i18n="settings.appearance">Appearance</div>
                     <div class="field-row">
                         <div class="field-group">
-                            <label class="field-label" for="cfg-subs-size">Text size</label>
+                            <label class="field-label" for="cfg-subs-size" data-i18n="settings.text_size">Text size</label>
                             <select class="settings-input settings-select" id="cfg-subs-size">
-                                <option value="md">Normal</option>
-                                <option value="lg">Large</option>
-                                <option value="xl">Larger</option>
+                                <option value="md" data-i18n="settings.normal">Normal</option>
+                                <option value="lg" data-i18n="settings.large">Large</option>
+                                <option value="xl" data-i18n="settings.larger">Larger</option>
                             </select>
                         </div>
                         <div class="field-group">
-                            <label class="field-label" for="cfg-subs-style">Style</label>
+                            <label class="field-label" for="cfg-subs-style" data-i18n="settings.style">Style</label>
                             <select class="settings-input settings-select" id="cfg-subs-style">
-                                <option value="shadow">Shadow — no background</option>
-                                <option value="box">Boxed — solid background</option>
-                                <option value="plain">Plain — no shadow or box</option>
+                                <option value="shadow" data-i18n="settings.shadow_no_background">Shadow — no background</option>
+                                <option value="box" data-i18n="settings.boxed_solid_background">Boxed — solid background</option>
+                                <option value="plain" data-i18n="settings.plain_no_shadow_or_box">Plain — no shadow or box</option>
                             </select>
                         </div>
                     </div>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-subs-colour">Colour</label>
+                        <label class="field-label" for="cfg-subs-colour" data-i18n="settings.colour">Colour</label>
                         <select class="settings-input settings-select" id="cfg-subs-colour">
-                            <option value="white">White</option>
-                            <option value="yellow">Yellow</option>
-                            <option value="cyan">Cyan</option>
+                            <option value="white" data-i18n="settings.white">White</option>
+                            <option value="yellow" data-i18n="settings.yellow">Yellow</option>
+                            <option value="cyan" data-i18n="settings.cyan">Cyan</option>
                         </select>
                     </div>
                     <div id="subs-appearance-status" class="settings-status"></div>
 
-                    <div class="cat-section-label" style="margin-top:0.5rem">OpenSubtitles</div>
-                    <p class="panel-hint">
+                    <div class="cat-section-label" style="margin-top:0.5rem" data-i18n="settings.opensubtitles">OpenSubtitles</div>
+                    <p class="panel-hint" data-i18n="settings.most_providers_embed_subtitles_in">
                         Most providers embed subtitles in the video rather than supplying
                         separate files, and this TV's decoder often can't read those. Searching
                         OpenSubtitles sidesteps the provider entirely. Needs a free API key from
@@ -270,92 +276,92 @@
                         the daily download limit.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-os-key">API key</label>
+                        <label class="field-label" for="cfg-os-key" data-i18n="settings.api_key">API key</label>
                         <input class="settings-input" id="cfg-os-key" type="text"
-                               placeholder="paste your API key" spellcheck="false" autocomplete="off" />
+                               placeholder="paste your API key" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_key_placeholder"/>
                     </div>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-os-lang">Subtitle language</label>
+                        <label class="field-label" for="cfg-os-lang" data-i18n="settings.subtitle_language">Subtitle language</label>
                         <select class="settings-input settings-select" id="cfg-os-lang"></select>
                     </div>
                     <div class="field-row">
                         <div class="field-group">
-                            <label class="field-label" for="cfg-os-user">Username <span class="field-hint">(optional)</span></label>
+                            <label class="field-label" for="cfg-os-user" data-i18n="settings.username">Username <span class="field-hint" data-i18n="settings.optional">(optional)</span></label>
                             <input class="settings-input" id="cfg-os-user" type="text"
-                                   placeholder="opensubtitles username" spellcheck="false" autocomplete="off" />
+                                   placeholder="opensubtitles username" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_user_placeholder"/>
                         </div>
                         <div class="field-group">
-                            <label class="field-label" for="cfg-os-pass">Password <span class="field-hint">(optional)</span></label>
+                            <label class="field-label" for="cfg-os-pass" data-i18n="settings.password">Password <span class="field-hint" data-i18n="settings.optional">(optional)</span></label>
                             <input class="settings-input" id="cfg-os-pass" type="password"
-                                   placeholder="password" autocomplete="off" />
+                                   placeholder="password" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_pass_placeholder"/>
                         </div>
                     </div>
-                    <button class="settings-btn settings-btn-secondary" id="cfg-os-test-btn">Test connection</button>
+                    <button class="settings-btn settings-btn-secondary" id="cfg-os-test-btn" data-i18n="settings.cfg_os_test_btn">Test connection</button>
                     <div id="os-status" class="settings-status"></div>
                 </div>
 
                 <!-- Panel: EPG -->
                 <div class="settings-panel" id="panel-epg" role="tabpanel">
-                    <p class="panel-hint">Global EPG fallback used when no profile-specific EPG is set.</p>
+                    <p class="panel-hint" data-i18n="settings.global_epg_fallback_used_when">Global EPG fallback used when no profile-specific EPG is set.</p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-epg-url">XMLTV URL</label>
+                        <label class="field-label" for="cfg-epg-url" data-i18n="settings.xmltv_url">XMLTV URL</label>
                         <input class="settings-input" id="cfg-epg-url" type="text"
-                               placeholder="http://example.com/epg.xml" spellcheck="false" />
+                               placeholder="http://example.com/epg.xml" spellcheck="false"  data-i18n-placeholder="settings.cfg_epg_url_placeholder"/>
                     </div>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-epg-match">Match channels by</label>
+                        <label class="field-label" for="cfg-epg-match" data-i18n="settings.match_channels_by">Match channels by</label>
                         <select class="settings-input settings-select" id="cfg-epg-match">
-                            <option value="tvg-id">tvg-id / epg_channel_id</option>
-                            <option value="name">Channel name</option>
+                            <option value="tvg-id" data-i18n="settings.tvg_id_epg_channel_id">tvg-id / epg_channel_id</option>
+                            <option value="name" data-i18n="settings.channel_name">Channel name</option>
                         </select>
                     </div>
-                    <button class="settings-btn settings-btn-secondary" id="cfg-epg-load-btn">Save EPG Settings</button>
+                    <button class="settings-btn settings-btn-secondary" id="cfg-epg-load-btn" data-i18n="settings.cfg_epg_load_btn">Save EPG Settings</button>
                     <div id="epg-load-status" class="settings-status"></div>
                 </div>
 
                 <!-- Panel: Live TV -->
                 <div class="settings-panel" id="panel-livetv" role="tabpanel">
-                    <p class="panel-hint">Hidden categories won't appear in the sidebar or channel list.</p>
+                    <p class="panel-hint" data-i18n="settings.hidden_categories_won_t_appear">Hidden categories won't appear in the sidebar or channel list.</p>
                     <div id="livetv-cats-wrap"></div>
-                    <p id="livetv-cats-empty" class="panel-hint" style="display:none">
+                    <p id="livetv-cats-empty" class="panel-hint" style="display:none" data-i18n="settings.livetv_cats_empty">
                         No categories cached yet — open Live TV first, then come back here.
                     </p>
                 </div>
 
                 <!-- Panel: VOD -->
                 <div class="settings-panel" id="panel-vod" role="tabpanel">
-                    <p class="panel-hint">Hidden categories won't appear in the VOD browser.</p>
+                    <p class="panel-hint" data-i18n="settings.hidden_categories_won_t_appear_2">Hidden categories won't appear in the VOD browser.</p>
                     <div id="vod-movies-wrap">
-                        <div class="cat-section-label">Movies</div>
+                        <div class="cat-section-label" data-i18n="settings.movies">Movies</div>
                         <div id="vod-movie-cats-wrap"></div>
                     </div>
                     <div id="vod-series-wrap" style="margin-top:18px">
-                        <div class="cat-section-label">Series</div>
+                        <div class="cat-section-label" data-i18n="settings.series">Series</div>
                         <div id="vod-series-cats-wrap"></div>
                     </div>
-                    <p id="vod-cats-empty" class="panel-hint" style="display:none">
+                    <p id="vod-cats-empty" class="panel-hint" style="display:none" data-i18n="settings.vod_cats_empty">
                         No VOD categories cached yet — open VOD first, then come back here.
                     </p>
                 </div>
 
                 <!-- Panel: Cache -->
                 <div class="settings-panel" id="panel-cache" role="tabpanel">
-                    <p class="panel-hint">Clear cached data to force a fresh fetch on next launch.</p>
+                    <p class="panel-hint" data-i18n="settings.clear_cached_data_to_force">Clear cached data to force a fresh fetch on next launch.</p>
                     <div class="cache-actions">
                         <div class="cache-row">
                             <div class="cache-info">
-                                <span class="cache-label">All Cached Lists</span>
-                                <span class="cache-desc">Channels, categories, playlist, catch-up, VOD and guide</span>
+                                <span class="cache-label" data-i18n="settings.all_cached_lists">All Cached Lists</span>
+                                <span class="cache-desc" data-i18n="settings.channels_categories_playlist_catch_up">Channels, categories, playlist, catch-up, VOD and guide</span>
                             </div>
-                            <button class="settings-btn settings-btn-danger" id="cfg-clear-cache-btn">Clear</button>
+                            <button class="settings-btn settings-btn-danger" id="cfg-clear-cache-btn" data-i18n="settings.cfg_clear_cache_btn">Clear</button>
                         </div>
                         <div id="cfg-clear-ch-status" class="settings-status"></div>
                         <div class="cache-row">
                             <div class="cache-info">
-                                <span class="cache-label">EPG Cache</span>
-                                <span class="cache-desc">Programme guide data</span>
+                                <span class="cache-label" data-i18n="settings.epg_cache">EPG Cache</span>
+                                <span class="cache-desc" data-i18n="settings.programme_guide_data">Programme guide data</span>
                             </div>
-                            <button class="settings-btn settings-btn-danger" id="cfg-clear-epg-btn">Clear</button>
+                            <button class="settings-btn settings-btn-danger" id="cfg-clear-epg-btn" data-i18n="settings.cfg_clear_epg_btn">Clear</button>
                         </div>
                         <div id="cfg-clear-epg-status" class="settings-status"></div>
                     </div>
@@ -363,19 +369,19 @@
 
                 <!-- Panel: Updates -->
                 <div class="settings-panel" id="panel-updates" role="tabpanel">
-                    <p class="panel-hint">Check GitHub for a newer version and install it.</p>
+                    <p class="panel-hint" data-i18n="settings.check_github_for_a_newer">Check GitHub for a newer version and install it.</p>
                     <div class="cache-row">
                         <div class="cache-info">
-                            <span class="cache-label">Current version</span>
+                            <span class="cache-label" data-i18n="settings.current_version">Current version</span>
                             <span class="cache-desc" id="upd-current">—</span>
                         </div>
-                        <button class="settings-btn settings-btn-secondary" id="upd-check-btn">Check for Updates</button>
+                        <button class="settings-btn settings-btn-secondary" id="upd-check-btn" data-i18n="settings.upd_check_btn">Check for Updates</button>
                     </div>
                     <div id="upd-status" class="settings-status"></div>
                     <div id="upd-available" style="display:none">
                         <div class="cache-row">
                             <div class="cache-info">
-                                <span class="cache-label">Update available</span>
+                                <span class="cache-label" data-i18n="settings.update_available">Update available</span>
                                 <span class="cache-desc" id="upd-new-version"></span>
                             </div>
                             <button class="settings-btn settings-btn-primary" id="upd-install-btn"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg> Install</button>
@@ -386,12 +392,12 @@
 
                 <!-- Panel: Diagnostics -->
                 <div class="settings-panel" id="panel-diag" role="tabpanel">
-                    <p class="panel-hint">
+                    <p class="panel-hint" data-i18n="settings.what_this_tv_actually_reports">
                         What this TV actually reports, gathered on the device. Read this instead of
                         needing a developer console — it answers what the app can and can't do here.
                     </p>
                     <div id="diag-list"></div>
-                    <button class="settings-btn settings-btn-secondary" id="diag-refresh-btn">Refresh</button>
+                    <button class="settings-btn settings-btn-secondary" id="diag-refresh-btn" data-i18n="settings.diag_refresh_btn">Refresh</button>
                     <div id="diag-status" class="settings-status"></div>
                 </div>
 
@@ -400,13 +406,13 @@
             <!-- QR panel — always visible, right of all panels -->
             <div id="remote-qr-section">
                 <div id="remote-qr-inner">
-                    <p class="remote-qr-hint">Scan on your phone or computer to configure settings remotely.</p>
+                    <p class="remote-qr-hint" data-i18n="settings.scan_on_your_phone_or">Scan on your phone or computer to configure settings remotely.</p>
                     <div id="remote-qr-wrap">
                         <img id="remote-qr-img" src="" alt="QR Code" width="190" height="190" />
                     </div>
                     <div id="remote-qr-url"></div>
                     <div id="remote-qr-status" class="settings-status"></div>
-                    <button class="settings-btn settings-btn-secondary" id="remote-new-code-btn">New Code</button>
+                    <button class="settings-btn settings-btn-secondary" id="remote-new-code-btn" data-i18n="settings.remote_new_code_btn">New Code</button>
                 </div>
             </div>
 
@@ -415,6 +421,7 @@
     </div><!-- /settings-modal -->
 </div><!-- /settings-page -->
 
+<script>I18n.apply();</script>
 <script src="../dist/js/polyfills.js"></script>
 <script src="../dist/js/core/store.js"></script>
 <script src="../dist/js/core/net.js"></script>

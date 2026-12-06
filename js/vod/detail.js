@@ -17,10 +17,13 @@ function openDetail(item) {
     detailIsSeries = item.__type ? (item.__type === 'series') : (activeType === 'series' || !!item.series_id);
     prevZone = zone;
 
+    /* The backdrop is blurred 34px across the whole screen, so the card's own
+       w342 thumbnail — already decoded — is all it needs; a full-size poster
+       there was a second huge bitmap for something drawn as a smear. */
     var icon = posterOf(item);
-    document.getElementById('vod-detail-poster').src = icon || '';
+    document.getElementById('vod-detail-poster').src = icon ? sizedPoster(icon, 'w500') : BLANK_GIF;
     var bd = document.getElementById('vod-detail-backdrop');
-    bd.style.backgroundImage = icon ? 'url("' + icon + '")' : 'none';
+    bd.style.backgroundImage = icon ? 'url("' + sizedPoster(icon, 'w342') + '")' : 'none';
 
     setText('vod-detail-title', titleOf(item));
     setText('vod-detail-plot', item.plot || item.description || '');
@@ -53,7 +56,7 @@ function openDetail(item) {
         seasonsBox.hidden = true;
         // resume label
         var prog = loadProgress()['m:' + item.stream_id];
-        setText('vod-play-label', (prog && prog.pos > 30) ? 'Resume' : 'Play');
+        setText('vod-play-label', (prog && prog.pos > 30) ? I18n.t('vod.resume') : I18n.t('vod.play'));
         lazyFetchVodInfo(item);
     }
     focusZone('detail');
@@ -63,7 +66,7 @@ function openDetail(item) {
 function updateListBtn() {
     if (!detailItem) return;
     var saved = inWatchlist(detailItem);
-    setText('vod-list-label', saved ? 'In My List' : 'My List');
+    setText('vod-list-label', saved ? I18n.t('vod.in_my_list') : I18n.t('vod.my_list'));
     var icon = document.getElementById('vod-list-icon');
     if (icon) icon.innerHTML = saved
         ? '<path d="M3.5 9.5L7 13l7.5-8" />'          // check
@@ -76,6 +79,7 @@ function updateListBtn() {
 function closeDetail() {
     elDetail.hidden = true;
     document.getElementById('vod-detail-backdrop').style.backgroundImage = 'none';
+    document.getElementById('vod-detail-poster').src = BLANK_GIF;
     detailItem = null; seasonsData = null;
     var back = (prevZone === 'search' || prevZone === 'category') ? prevZone : 'rails';
     focusZone(back);
@@ -174,7 +178,7 @@ function playWhenSubsReady(item, build, streamUrl) {
 function loadSeries(item) {
     var tabs = document.getElementById('vod-season-tabs');
     var list = document.getElementById('vod-episode-list');
-    tabs.innerHTML = ''; list.innerHTML = '<div class="vod-ep-loading">Loading episodes…</div>';
+    tabs.innerHTML = ''; list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.loading_episodes') + '</div>';
     seasonsData = null;
     fetchJSON(apiUrl('action=get_series_info&series_id=' + encodeURIComponent(item.series_id)))
         .then(function (data) {
@@ -202,21 +206,21 @@ function loadSeries(item) {
             } catch (e) {}
             if (detailItem !== item) return;
             var eps = data && data.episodes;
-            if (!eps) { list.innerHTML = '<div class="vod-ep-loading">No episodes found.</div>'; return; }
+            if (!eps) { list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.no_episodes') + '</div>'; return; }
             seasonsData = eps;
             var seasons = Object.keys(eps).sort(function (a, b) { return (+a) - (+b); });
             tabs.innerHTML = '';
             seasons.forEach(function (sn, i) {
                 var t = document.createElement('button');
                 t.className = 'vod-season-tab' + (i === 0 ? ' active' : '');
-                t.textContent = 'S' + sn;
+                t.textContent = I18n.t('vod.season_short', { n: sn });
                 t.dataset.season = sn;
                 t.addEventListener('click', function () { selectSeason(sn); });
                 tabs.appendChild(t);
             });
             if (seasons.length) selectSeason(seasons[0]);
         }).catch(function () {
-            list.innerHTML = '<div class="vod-ep-loading">Could not load episodes.</div>';
+            list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.episodes_failed') + '</div>';
         });
 }
 
@@ -232,7 +236,7 @@ function buildPlaylist(eps) {
             id:    ep.id,
             ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
             num:   num,
-            title: ep.title || ('Episode ' + num),
+            title: ep.title || I18n.t('vod.episode_n', { n: num }),
             subs:  Subs.fromEpisode(ep, cfg)
         };
     });
