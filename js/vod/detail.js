@@ -249,37 +249,13 @@ function lazyFetchVodInfo(item) {
     return item._infoPromise;
 }
 
-/* When the panel named no downloadable files, one speculative look for a
-   sidecar file next to the stream. Several panels serve `<stream>.srt`
-   without ever mentioning it in the API, and it is the last place a real
-   file can come from. Guarded inside Subs.probeSidecars so it can never
-   pull down a movie by mistake, and raced against playback below so a
-   silent panel can't hold up Play. */
-function withSidecars(subs, streamUrl) {
-    if (subs.files.length || !streamUrl) return Promise.resolve(subs);
-    return Subs.probeSidecars(streamUrl).then(function (found) {
-        if (!found.length) return subs;
-        return { files: found, embedded: subs.embedded, unknown: subs.unknown };
-    })['catch'](function () { return subs; });
-}
-
-/* Play once subtitles are known, but never let a slow or dead panel block
-   playback — whichever of the two fires first wins. `build(subs)` receives
-   the full { files, embedded, unknown } result. */
-function playWhenSubsReady(item, build, streamUrl) {
-    var done = false;
-    function go(subs) { if (done) return; done = true; playItem(build(subs || EMPTY_SUBS)); }
-
-    if (item && item._subs) {
-        withSidecars(item._subs, streamUrl).then(go);
-        setTimeout(function () { go(item._subs); }, 2500);
-        return;
-    }
-    if (!item || !item.stream_id) { go(EMPTY_SUBS); return; }
-    lazyFetchVodInfo(item)
-        .then(function () { return withSidecars(item._subs || EMPTY_SUBS, streamUrl); })
-        .then(go);
-    setTimeout(function () { go(item._subs); }, 2500);
+/* Play right away with the subtitles already known. Waiting here for
+   get_vod_info and a sidecar-file probe held every Play for up to 2.5 s,
+   and the player runs that same chain itself (js/player/subtitles.js:
+   get_vod_info, the season payload, then a sidecar file), so nothing is
+   lost by not waiting. */
+function playWhenSubsReady(item, build) {
+    playItem(build((item && item._subs) || EMPTY_SUBS));
 }
 
 /* ── Series: seasons + episodes ──────────────────────────────────── */
@@ -415,13 +391,8 @@ function playEpisode(eps, idx, season, seriesName) {
         tmdb_id: (detailItem && detailItem._tmdb) || '',
         imdb_id: (detailItem && detailItem._imdb) || ''
     };
-    /* Same sidecar look as movies, raced against a 2s cap so a silent panel
-       never delays starting the episode. */
-    if (item.subs.files.length) { playItem(meta); return; }
-    var started = false;
-    function go(subs) { if (started) return; started = true; meta.subs = subs; playItem(meta); }
-    withSidecars(item.subs, buildEpisodeUrl(item.id, item.ext)).then(go);
-    setTimeout(function () { go(item.subs); }, 2000);
+    /* No wait for a sidecar probe: the player does it (see playWhenSubsReady). */
+    playItem(meta);
 }
 
 /* ── Playback navigation ─────────────────────────────────────────── */
@@ -528,7 +499,6 @@ function playCurrentMovie() {
 
 function startMovie(item) {
     var prog = loadProgress()['m:' + item.stream_id];
-    var ext  = item.container_extension || 'mp4';
     playWhenSubsReady(item, function (subs) {
         return {
             type: 'movie', id: item.stream_id, ext: item.container_extension || 'mp4',
@@ -539,7 +509,7 @@ function startMovie(item) {
             year: item._year || yearOf(item) || '',
             tmdb_id: item._tmdb || '', imdb_id: item._imdb || ''
         };
-    }, buildMovieUrl(item.stream_id, ext));
+    });
 }
 
 /* Continue Watching stores no subtitle list (it predates one), so re-resolve
@@ -571,69 +541,16 @@ function resumePlay(entry) {
         return;
     }
     lazyFetchVodInfo(lookup).then(function () {
-        playWhenSubsReady(lookup, build, buildMovieUrl(entry.id, lookup.container_extension || entry.ext));
+        playWhenSubsReady(lookup, build);
     });
 }
 
-/* Resuming an episode has to rebuild the season alongside it. Continue Watching
-   stores one episode, not the series — so without this, picking up a show from
-   the home rails gave no Next episode button, which is precisely where someone
-   binge-watching would expect one. One request to get_series_info is enough,
-   and it is raced against a cap so a slow panel delays nothing: worst case you
-   resume without the button, exactly as before. */
+/* Resume an episode at once. Continue Watching stores one episode, not the
+   season; the player fetches the season from series_id for Next episode and
+   its subtitles (js/player/episodes.js), so waiting up to 2.5 s here for
+   get_series_info only delayed the start. */
 function resumeEpisode(entry, build) {
-    var epUrl = buildEpisodeUrl(entry.id, entry.ext);
-    var started = false;
-    function go(subs, extra) {
-        if (started) return;
-        started = true;
-        playItem(build(subs || EMPTY_SUBS, extra));
-    }
-
-    if (!entry.series_id) {
-        withSidecars(EMPTY_SUBS, epUrl).then(function (s) { go(s); });
-        setTimeout(function () { go(EMPTY_SUBS); }, 2000);
-        return;
-    }
-
-    fetchJSON(apiUrl('action=get_series_info&series_id=' + encodeURIComponent(entry.series_id)))
-        .then(function (data) {
-            var eps = (data && data.episodes) || {};
-            /* The stored season is the reliable key, but panels are inconsistent
-               about its type, so fall back to hunting for the episode id. */
-            var season = String(entry.season);
-            var list = eps[season] || eps[Number(season)] || null;
-            if (!list) {
-                for (var k in eps) {
-                    if (!Object.prototype.hasOwnProperty.call(eps, k)) continue;
-                    for (var i = 0; i < eps[k].length; i++) {
-                        if (String(eps[k][i].id) === String(entry.id)) { list = eps[k]; season = k; break; }
-                    }
-                    if (list) break;
-                }
-            }
-            if (!list) { go(EMPTY_SUBS); return; }
-
-            var idx = -1;
-            for (var j = 0; j < list.length; j++) {
-                if (String(list[j].id) === String(entry.id)) { idx = j; break; }
-            }
-            if (idx < 0) { go(EMPTY_SUBS); return; }
-            var pl = playlistAround(list, idx);
-
-            var seriesName = (entry.name || '').split(' · ')[0] || '';
-            go(pl.list[pl.index].subs, {
-                series_name: seriesName,
-                playlist: pl.list,
-                playlist_index: pl.index,
-                search_name: seriesName,
-                season: season
-            });
-        })
-        .catch(function () { go(EMPTY_SUBS); });
-
-    /* Never let the series lookup hold up playback. */
-    setTimeout(function () { go(EMPTY_SUBS); }, 2500);
+    playItem(build(EMPTY_SUBS));
 }
 
 document.getElementById('vod-play-btn').addEventListener('click', playCurrentMovie);
