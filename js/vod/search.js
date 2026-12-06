@@ -74,7 +74,8 @@ function searchUrls() {
 var searchRefreshAt = 0;
 function onSearchProgress() {
     var now = Date.now();
-    if (elSearch.hidden || now - searchRefreshAt < 1500) return;
+    /* Not under an open title: rebuilding the grid there is wasted work. */
+    if (elSearch.hidden || !elDetail.hidden || now - searchRefreshAt < 1500) return;
     searchRefreshAt = now;
     if (elSearchIn.value.trim().length >= SEARCH_MIN) runSearch();
 }
@@ -88,7 +89,7 @@ function initSearchEngine() {
         searchUseWorker = true;
         searchWorker.onmessage = function (ev) {
             var d = ev.data || {};
-            if (d.cmd === 'ready') { searchReady = true; if (!elSearch.hidden) runSearch(); }
+            if (d.cmd === 'ready') { searchReady = true; if (!elSearch.hidden && elDetail.hidden) runSearch(); }
             else if (d.cmd === 'progress') onSearchProgress();
             else if (d.cmd === 'results') {
                 if (d.reqId !== searchReqId) return;   // a newer query superseded this
@@ -107,7 +108,7 @@ function initSearchEngine() {
 function initFallbackSearch(urls) {
     if (searchIndex || typeof VodSearchIndex !== 'function') return;
     searchIndex = VodSearchIndex(function (msg) {
-        if (msg.cmd === 'ready') { searchReady = true; if (!elSearch.hidden) runSearch(); }
+        if (msg.cmd === 'ready') { searchReady = true; if (!elSearch.hidden && elDetail.hidden) runSearch(); }
         else if (msg.cmd === 'progress') onSearchProgress();
     });
     searchIndex.load(urls);

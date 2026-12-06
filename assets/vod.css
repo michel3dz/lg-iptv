@@ -607,7 +607,7 @@ body {
     -webkit-transition: all 0.15s ease;
     transition: all 0.15s ease;
 }
-.vod-ep-row.tv-focus-visible { background: var(--vod-surface-2); }
+.vod-ep-row.tv-focus-visible { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.55); }
 .vod-ep-num {
     -webkit-box-flex: 0; flex: 0 0 auto;
     width: 2.75rem;
@@ -731,6 +731,6 @@ body.vod-detail-open #vod-app,
 body.vod-detail-open #vod-search-overlay,
 body.vod-detail-open #vod-category { visibility: hidden; }
 
-/* The detail view scrolls with the D-pad (nav.js scrollIntoBox); its
-   scrollbar was the thin strip at the right edge of the screen. */
+/* The detail view is scrolled by detail.js; its scrollbar was the thin
+   strip at the right edge of the screen. */
 #vod-detail::-webkit-scrollbar { width: 0; height: 0; }

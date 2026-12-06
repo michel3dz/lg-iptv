@@ -10,6 +10,16 @@
 /* ── Detail overlay ──────────────────────────────────────────────── */
 var detailItem = null, detailIsSeries = false, seasonsData = null, activeSeason = null;
 
+/* Remote focus inside the overlay. Three rows, each with its own index:
+     actions  — Play / My List
+     seasons  — the season tabs (LEFT/RIGHT switches season right away)
+     episodes — every episode of the season
+   The overlay is scrolled by hand (detailShow) to keep the focused row on
+   screen: scrollIntoView({ block }) is Chrome 61+, and on Chromium 38
+   (webOS 3) it left the focused episode below the bottom edge. */
+var detailRow = 'actions', actionIdx = 0, seasonIdx = 0, epIdx = 0;
+var seasonKeys = [], curEps = [];
+
 function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt || ''; }
 
 /* Title, plot, credits and badges. Run again when get_series_info arrives:
@@ -51,7 +61,10 @@ function openDetail(item) {
     updateListBtn();              // My List / In My List label
 
     elDetail.hidden = false;
-    detailFocus = 0;
+    detailRow = 'actions'; actionIdx = 0; seasonKeys = []; curEps = [];
+    /* Nothing keeps DOM focus under the overlay (the search box would
+       otherwise take the remote's keys). */
+    if (document.activeElement && document.activeElement !== document.body && document.activeElement.blur) document.activeElement.blur();
     if (typeof pauseSearchIndex === 'function') pauseSearchIndex(true);
     document.body.classList.add('vod-detail-open');
 
@@ -69,6 +82,91 @@ function openDetail(item) {
     }
     focusZone('detail');
     paintDetailFocus();
+}
+
+function detailActions() {
+    var a = [], play = document.getElementById('vod-play-btn'), list = document.getElementById('vod-list-btn');
+    if (play.style.display !== 'none') a.push(play);
+    if (list) a.push(list);
+    return a;
+}
+function seasonTabs() { return Array.prototype.slice.call(document.querySelectorAll('#vod-season-tabs .vod-season-tab')); }
+
+/* Keep `el` on screen: when it is outside the middle of the overlay,
+   scroll so it sits at `bias` of the height (0 top, 0.5 middle). */
+function detailShow(el, bias) {
+    var d = elDetail.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var pad = d.height * 0.12;
+    if (r.top >= d.top + pad && r.bottom <= d.bottom - pad) return;
+    elDetail.scrollTop = Math.max(0, elDetail.scrollTop + (r.top - d.top) - (d.height - r.height) * bias);
+}
+
+function renderEpisodes() {
+    var html = '';
+    for (var i = 0; i < curEps.length; i++) {
+        var ep = curEps[i] || {}, num = ep.episode_num != null ? ep.episode_num : '';
+        html += '<button class="vod-ep-row" data-idx="' + i + '">' +
+            '<span class="vod-ep-num">' + escHtml(num) + '</span>' +
+            '<span class="vod-ep-name">' + escHtml(ep.title || I18n.t('vod.episode_n', { n: num })) + '</span>' +
+            '<span class="vod-ep-play">' + EP_PLAY_ICON + '</span></button>';
+    }
+    document.getElementById('vod-episode-list').innerHTML = html;
+}
+
+function paintDetailFocus() {
+    clearRings();
+    var el = null;
+    if (detailRow === 'episodes' && curEps.length) {
+        el = document.getElementById('vod-episode-list').children[epIdx];
+        if (el) detailShow(el, 0.4);
+    } else if (detailRow === 'seasons' && seasonKeys.length) {
+        el = seasonTabs()[seasonIdx];
+        if (el) detailShow(el, 0.3);
+    } else {
+        detailRow = 'actions';
+        var a = detailActions();
+        actionIdx = Math.max(0, Math.min(a.length - 1, actionIdx));
+        el = a[actionIdx];
+        elDetail.scrollTop = 0;
+    }
+    if (el) el.classList.add('tv-focus-visible');
+}
+
+/* Keys while the overlay is open (BACK is handled by nav.js). */
+function detailKey(kc) {
+    if (detailRow === 'episodes') {
+        if (kc === KEY.UP) { if (epIdx > 0) epIdx--; else detailRow = seasonKeys.length ? 'seasons' : 'actions'; }
+        else if (kc === KEY.DOWN)  { if (epIdx < curEps.length - 1) epIdx++; }
+        else if (kc === KEY.ENTER) { playEpisodeAt(epIdx); return; }
+        else return;
+    } else if (detailRow === 'seasons') {
+        if (kc === KEY.UP) detailRow = 'actions';
+        else if (kc === KEY.DOWN || kc === KEY.ENTER) { if (curEps.length) { detailRow = 'episodes'; epIdx = 0; } }
+        else if (kc === KEY.LEFT || kc === KEY.RIGHT) {
+            var si = seasonIdx + (kc === KEY.RIGHT ? 1 : -1);
+            if (si >= 0 && si < seasonKeys.length) { selectSeason(seasonKeys[si]); return; }
+        }
+        else return;
+    } else {
+        var a = detailActions();
+        /* UP stays put: closing is BACK's job, and an extra UP press used
+           to throw the user out of the series. */
+        if (kc === KEY.UP) return;
+        if (kc === KEY.DOWN) {
+            if (seasonKeys.length) detailRow = 'seasons';
+            else if (curEps.length) { detailRow = 'episodes'; epIdx = 0; }
+        }
+        else if (kc === KEY.LEFT)  actionIdx = Math.max(0, actionIdx - 1);
+        else if (kc === KEY.RIGHT) actionIdx = Math.min(a.length - 1, actionIdx + 1);
+        else if (kc === KEY.ENTER) { if (a[actionIdx]) a[actionIdx].click(); return; }
+        else return;
+    }
+    paintDetailFocus();
+}
+
+function playEpisodeAt(i) {
+    if (!curEps[i]) return;
+    playEpisode(curEps, i, activeSeason, detailItem ? titleOf(detailItem) : '');
 }
 
 function updateListBtn() {
@@ -189,7 +287,7 @@ function loadSeries(item) {
     var tabs = document.getElementById('vod-season-tabs');
     var list = document.getElementById('vod-episode-list');
     tabs.innerHTML = ''; list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.loading_episodes') + '</div>';
-    seasonsData = null;
+    seasonsData = null; seasonKeys = []; curEps = [];
     fetchJSON(apiUrl('action=get_series_info&series_id=' + encodeURIComponent(item.series_id)))
         .then(function (data) {
             /* Same reasoning as the movie lookup: this is the only request that
@@ -230,6 +328,7 @@ function loadSeries(item) {
             if (!eps) { list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.no_episodes') + '</div>'; return; }
             seasonsData = eps;
             var seasons = Object.keys(eps).sort(function (a, b) { return (+a) - (+b); });
+            seasonKeys = seasons;
             tabs.innerHTML = '';
             seasons.forEach(function (sn, i) {
                 var t = document.createElement('button');
@@ -240,6 +339,7 @@ function loadSeries(item) {
                 tabs.appendChild(t);
             });
             if (seasons.length) selectSeason(seasons[0]);
+            else list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.no_episodes') + '</div>';
         }).catch(function () {
             list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.episodes_failed') + '</div>';
         });
@@ -250,6 +350,10 @@ function loadSeries(item) {
    the time an episode ends. Kept slim — this rides in localStorage. */
 var PLAYLIST_CAP = 120;
 
+function epSubs(ep) {
+    try { return Subs.fromEpisode(ep, cfg) || EMPTY_SUBS; } catch (e) { return EMPTY_SUBS; }
+}
+
 function epEntry(ep) {
     var num = ep.episode_num != null ? ep.episode_num : '';
     return {
@@ -257,7 +361,7 @@ function epEntry(ep) {
         ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
         num:   num,
         title: ep.title || I18n.t('vod.episode_n', { n: num }),
-        subs:  Subs.fromEpisode(ep, cfg)
+        subs:  epSubs(ep)
     };
 }
 
@@ -273,29 +377,21 @@ function playlistAround(eps, idx) {
 
 function selectSeason(sn) {
     activeSeason = sn;
-    document.querySelectorAll('#vod-season-tabs .vod-season-tab').forEach(function (t) {
+    seasonIdx = Math.max(0, seasonKeys.indexOf(String(sn)));
+    seasonTabs().forEach(function (t) {
         t.classList.toggle('active', t.dataset.season === String(sn));
     });
-    var list = document.getElementById('vod-episode-list');
-    list.innerHTML = '';
     var eps = (seasonsData && seasonsData[sn]) || [];
-    var seriesName = detailItem ? titleOf(detailItem) : '';
-
-    /* Rows need only number and title; the full entry (subtitles included)
-       is built on play, for the episodes the player gets. */
-    var frag = document.createDocumentFragment();
-    eps.forEach(function (ep, idx) {
-        var num = ep.episode_num != null ? ep.episode_num : '';
-        var row = document.createElement('button');
-        row.className = 'vod-ep-row';
-        row.innerHTML =
-            '<span class="vod-ep-num">' + escHtml(num) + '</span>' +
-            '<span class="vod-ep-name">' + escHtml(ep.title || I18n.t('vod.episode_n', { n: num })) + '</span>' +
-            '<span class="vod-ep-play">' + EP_PLAY_ICON + '</span>';
-        row.addEventListener('click', function () { playEpisode(eps, idx, sn, seriesName); });
-        frag.appendChild(row);
-    });
-    list.appendChild(frag);
+    /* Some panels send a season as an object keyed by number. */
+    if (!Array.isArray(eps)) {
+        eps = Object.keys(eps).sort(function (a, b) { return (+a) - (+b); }).map(function (k) { return eps[k]; });
+    }
+    curEps = eps; epIdx = 0;
+    if (curEps.length) renderEpisodes();
+    else {
+        document.getElementById('vod-episode-list').innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.no_episodes') + '</div>';
+        if (detailRow === 'episodes') detailRow = 'seasons';
+    }
     paintDetailFocus();
 }
 var EP_PLAY_ICON = '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg>';
@@ -354,7 +450,11 @@ var _navigating = false;
 function playItem(meta) {
     if (_navigating) return;
     _navigating = true;
+    try { startPlayback(meta); }
+    catch (e) { _navigating = false; throw e; }
+}
 
+function startPlayback(meta) {
     var url = meta.type === 'episode' ? buildEpisodeUrl(meta.id, meta.ext) : buildMovieUrl(meta.id, meta.ext);
     var key = (meta.type === 'episode' ? 'e:' : 'm:') + meta.id;
     var subs = meta.subs || EMPTY_SUBS;
@@ -537,6 +637,14 @@ function resumeEpisode(entry, build) {
 }
 
 document.getElementById('vod-play-btn').addEventListener('click', playCurrentMovie);
+/* Pointer: one listener for the rows, which are rebuilt as the list moves. */
+document.getElementById('vod-episode-list').addEventListener('click', function (e) {
+    var n = e.target;
+    while (n && n !== this && !(n.classList && n.classList.contains('vod-ep-row'))) n = n.parentNode;
+    if (!n || n === this) return;
+    epIdx = +n.getAttribute('data-idx'); detailRow = 'episodes';
+    playEpisodeAt(epIdx);
+});
 document.getElementById('vod-list-btn').addEventListener('click', function () {
     if (!detailItem) return;
     toggleWatchlist(detailItem);

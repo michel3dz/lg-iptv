@@ -16,7 +16,6 @@ var sidebarMode  = 'nav';            // 'nav' sections | 'cats' category list
 var sidebarList  = 'all';            // what 'cats' mode lists: 'all' categories | 'fav'
 var MY_LIST_ID   = '__mylist';       // data-cat-id of the My List rail
 var railIndex = 0, cardIndex = 0;
-var detailFocus = 0;
 var searchFocus = 0;
 var _focusRailsAfterRender = false;
 
@@ -260,44 +259,6 @@ function paintRailFocus() {
     rails[railIndex].scrollIntoView({ block: 'nearest' });
 }
 
-/* Scroll `box` so `el` is fully on screen. scrollIntoView({ block: ... })
-   is Chrome 61+: Chromium 38 (webOS 3) reads the object as `true` and the
-   focused episode ended up cut off at the bottom edge, or below it, so the
-   ring looked stuck. `bias` is where the item should sit when it has to
-   move (0 = top, 0.5 = middle). */
-function scrollIntoBox(box, el, bias) {
-    if (!box || !el) return;
-    var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
-    var pad = Math.max(24, b.height * 0.08);
-    if (r.top >= b.top + pad && r.bottom <= b.bottom - pad) return;     // already visible
-    var target = box.scrollTop + (r.top - b.top) - (b.height - r.height) * (bias == null ? 0.4 : bias);
-    box.scrollTop = Math.max(0, target);
-}
-
-function detailItems() {
-    var arr = [];
-    var playBtn = document.getElementById('vod-play-btn');
-    var listBtn = document.getElementById('vod-list-btn');
-    if (playBtn.style.display !== 'none') arr.push(playBtn);
-    if (listBtn) arr.push(listBtn);
-    arr = arr.concat(Array.prototype.slice.call(document.querySelectorAll('#vod-season-tabs .vod-season-tab')));
-    arr = arr.concat(Array.prototype.slice.call(document.querySelectorAll('#vod-episode-list .vod-ep-row')));
-    return arr;
-}
-function paintDetailFocus() {
-    clearRings();
-    var items = detailItems();
-    if (!items.length) return;
-    detailFocus = Math.max(0, Math.min(items.length - 1, detailFocus));
-    var el = items[detailFocus];
-    el.classList.add('tv-focus-visible');
-    /* The buttons and season tabs sit under the title and plot: back on
-       them, show the top of the page; episodes stay near the middle. */
-    if (el.classList.contains('vod-ep-row')) scrollIntoBox(elDetail, el, 0.4);
-    else if (el.classList.contains('vod-season-tab')) scrollIntoBox(elDetail, el, 0.3);
-    else elDetail.scrollTop = 0;
-}
-
 function searchCards() { return Array.prototype.slice.call(elSearchGrid.querySelectorAll('.vod-card')); }
 /* Same measurement — and the same transform trap — as the category grid. */
 function searchCols() { return gridCols(searchCards()); }
@@ -322,40 +283,9 @@ window.addEventListener('keydown', function (e) {
 
     e.preventDefault();
 
-    /* Detail overlay */
+    /* Detail overlay — its rows and keys live in detail.js. */
     if (!elDetail.hidden) {
-        if (kc === KEY.BACK) { closeDetail(); return; }
-        var di = detailItems();
-        /* The season tabs are one row: UP/DOWN step over the whole row (to the
-           episodes, or back to the buttons) and LEFT/RIGHT move along it.
-           Stepping through every tab with DOWN looked frozen on long series,
-           and OK on a tab only switches season, so nothing ever played. */
-        var tabsAll = Array.prototype.slice.call(document.querySelectorAll('#vod-season-tabs .vod-season-tab'));
-        var curEl = di[detailFocus];
-        var onTab = !!(curEl && curEl.classList.contains('vod-season-tab'));
-        var activeTab = document.querySelector('#vod-season-tabs .vod-season-tab.active') || tabsAll[0];
-        var firstEp = document.querySelector('#vod-episode-list .vod-ep-row');
-        if (kc === KEY.DOWN) {
-            var nextEl = onTab ? firstEp : di[detailFocus + 1];
-            if (nextEl && nextEl.classList.contains('vod-season-tab') && activeTab) nextEl = activeTab;
-            if (nextEl) { detailFocus = di.indexOf(nextEl); paintDetailFocus(); }
-        }
-        else if (kc === KEY.UP) {
-            if (detailFocus === 0) { closeDetail(); return; }
-            var prevEl = onTab ? di[di.indexOf(tabsAll[0]) - 1] : di[detailFocus - 1];
-            if (prevEl && prevEl.classList.contains('vod-season-tab') && activeTab) prevEl = activeTab;
-            if (prevEl) { detailFocus = di.indexOf(prevEl); paintDetailFocus(); }
-            else { closeDetail(); }
-        }
-        else if (kc === KEY.LEFT || kc === KEY.RIGHT) {
-            // move between season tabs if focused on one
-            var cur = di[detailFocus];
-            if (cur && cur.classList.contains('vod-season-tab')) {
-                var tabs = Array.prototype.slice.call(document.querySelectorAll('#vod-season-tabs .vod-season-tab'));
-                var ti = tabs.indexOf(cur) + (kc === KEY.RIGHT ? 1 : -1);
-                if (ti >= 0 && ti < tabs.length) { detailFocus = di.indexOf(tabs[ti]); paintDetailFocus(); }
-            }
-        } else if (kc === KEY.ENTER) { if (di[detailFocus]) di[detailFocus].click(); }
+        if (kc === KEY.BACK) closeDetail(); else detailKey(kc);
         return;
     }
 

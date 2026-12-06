@@ -102,7 +102,7 @@ to{background-position:-200% 0}}
 .vod-season-tab.active{background:#fff;color:#111}
 #vod-episode-list{max-width:55rem}
 .vod-ep-row{display:-webkit-box;display:-webkit-flex;display:flex;-webkit-box-align:center;-webkit-align-items:center;align-items:center;width:100%;margin-bottom:0.625rem;padding:1.125rem 1.375rem;border-radius:1rem;border:1px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.06);background:var(--vod-surface);color:#f0f0f5;color:var(--vod-text);font-family:inherit;text-align:left;cursor:pointer;-webkit-transition:all 0.15s ease;transition:all 0.15s ease}
-.vod-ep-row.tv-focus-visible{background:rgba(255,255,255,0.10);background:var(--vod-surface-2)}
+.vod-ep-row.tv-focus-visible{background:rgba(255,255,255,0.16);border-color:rgba(255,255,255,0.55)}
 .vod-ep-num{-webkit-box-flex:0;-webkit-flex:0 0 auto;flex:0 0 auto;width:2.75rem;font-size:1.125rem;font-weight:700;color:#80808c;color:var(--vod-dim)}
 .vod-ep-name{-webkit-box-flex:1;-webkit-flex:1 1 auto;flex:1 1 auto;font-size:1.125rem;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-right:1rem}
 .vod-ep-play{-webkit-box-flex:0;-webkit-flex:0 0 auto;flex:0 0 auto;color:#e5001e;color:var(--vod-accent);font-size:1rem}
