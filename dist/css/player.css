@@ -18,7 +18,7 @@ html body.livetv-fs #pip-wrap{margin:0}
 #subs-menu{position:absolute;right:2.5rem;bottom:7.625rem;min-width:21rem;max-height:60vh;overflow-y:auto;background:rgba(18,20,28,0.96);border:1px solid rgba(255,255,255,0.12);border-radius:1rem;padding:0.625rem;z-index:30;box-shadow:0 18px 50px rgba(0,0,0,0.6);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 #subs-menu-title{font-size:0.75rem;font-weight:700;text-transform:uppercase;letter-spacing:0.07em;color:rgba(255,255,255,0.5);padding:0.375rem 0.75rem 0.625rem}
 .subs-opt{display:block;width:100%;text-align:left;padding:0.8125rem 0.875rem;margin:0.125rem 0;border:none;border-radius:0.6875rem;background:transparent;color:#fff;font-size:1rem;font-family:inherit;cursor:pointer;-webkit-transition:background 0.12s ease;transition:background 0.12s ease}
-.subs-opt.current::after{content:" ✓";color:#e5001e;color:var(--accent, #3b82f6)}
+.subs-opt.current::after{content:"";display:inline-block;width:0.32em;height:0.66em;margin-left:0.6em;border:solid #e5001e;border:solid var(--accent, #3b82f6);border-width:0 0.14em 0.14em 0;-webkit-transform:rotate(45deg);transform:rotate(45deg);vertical-align:0.05em}
 .subs-two-line{line-height:1.35}
 .subs-opt-sub{display:block;margin-top:0.15rem;font-size:0.8125rem;color:rgba(255,255,255,0.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .subs-opt.tv-focus-visible .subs-opt-sub{color:rgba(255,255,255,0.72)}

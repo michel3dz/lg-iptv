@@ -124,6 +124,10 @@ to{background-position:-200% 0}}
 #vod-category-grid{padding:2.125rem 2.5rem 0}
 #vod-category-grid.vod-grid{-webkit-justify-content:flex-start;justify-content:flex-start;max-width:none}
 .vod-cat-loading{padding:4rem 2.5rem;font-size:1.25rem;color:rgba(255,255,255,0.45)}
+.vod-cat-empty{padding:0.75rem 1rem;font-size:0.95rem;line-height:1.4;color:rgba(255, 255, 255, 0.55);white-space:normal}
+html.plat-legacy #vod-detail{background:#08090d}
+html.plat-legacy #vod-detail-backdrop{-webkit-filter:none;filter:none;-webkit-transform:none;transform:none;opacity:0.22}
+body.vod-detail-open #vod-app, body.vod-detail-open #vod-search-overlay, body.vod-detail-open #vod-category{visibility:hidden}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-nav-chev{margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) #vod-search-bar{margin-right:auto;margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-grid{margin-right:auto;margin-left:auto}

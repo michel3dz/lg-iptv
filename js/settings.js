@@ -1287,7 +1287,7 @@
             if (!manifest || !manifest.version) { setStatus('upd-status', I18n.t('update.unreadable'), 'err'); return; }
             if (updCmp(manifest.version, local) > 0) {
                 _pendingIpk = manifest.ipkUrl || manifest.ipk_url || '';
-                document.getElementById('upd-new-version').textContent = 'v' + local + '  →  v' + manifest.version;
+                document.getElementById('upd-new-version').textContent = 'v' + local + '  »  v' + manifest.version;
                 document.getElementById('upd-available').style.display = '';
                 setStatus('upd-status', '', '');
                 rebuildFocusables();

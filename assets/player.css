@@ -166,7 +166,11 @@ html body.livetv-fs #pip-wrap { margin: 0; }
     font-size: 1rem; font-family: inherit; cursor: pointer;
     -webkit-transition: background 0.12s ease; transition: background 0.12s ease;
 }
-.subs-opt.current::after { content: " ✓"; color: var(--accent, #3b82f6); }
+.subs-opt.current::after {                 /* a drawn check: no ✓ glyph on webOS 3 */
+    content: ""; display: inline-block; width: 0.32em; height: 0.66em; margin-left: 0.6em;
+    border: solid var(--accent, #3b82f6); border-width: 0 0.14em 0.14em 0;
+    -webkit-transform: rotate(45deg); transform: rotate(45deg); vertical-align: 0.05em;
+}
 
 /* Two-line rows: matched title on top, release/metadata beneath. Used by the
    OpenSubtitles picker so a wrong match is visible before downloading. */

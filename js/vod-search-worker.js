@@ -56,6 +56,9 @@
            key per title while the index was built: more memory, at the peak. */
         var index = [];      // [{ id, type, name, lc, icon, ext }]
         var ready = false, started = false;
+        /* Paused while a title is open, so the TV's CPU goes to that screen
+           and to starting playback rather than to indexing. */
+        var paused = false, resumeWalk = null;
 
         function addAll(arr, type) {
             if (!arr || !arr.length) return;
@@ -122,6 +125,7 @@
             }
             var total = queue.length, done = 0, active = 0, whole = {};
             function next() {
+                if (paused) { resumeWalk = next; return; }
                 while (active < PARALLEL && queue.length) {
                     var job = queue.shift();
                     if (whole[job.type] || job.id === undefined || job.id === null) { done++; continue; }
@@ -146,23 +150,51 @@
             next();
         }
 
+        /* Best matches first: titles that start with the query, then titles
+           with a word that starts with it, then any other match. Within each
+           group series and movies alternate: in plain index order a big movie
+           category filled every slot and series never showed up. Each bucket
+           stops at `lim`, so a short query doesn't collect the whole library. */
         function search(q, limit) {
             q = (q || '').toLowerCase();
-            var out = [], got = {}, lim = limit || 40;
-            for (var i = 0; i < index.length && out.length < lim; i++) {
-                var it = index[i];
-                if (it.lc.indexOf(q) === -1) continue;
+            var lim = limit || 40, got = {};
+            var b = [[[], []], [[], []], [[], []]];     // rank → [series, movies]
+            for (var i = 0; i < index.length; i++) {
+                var it = index[i], at = it.lc.indexOf(q);
+                if (at === -1) continue;
+                var rank = at === 0 ? 0 : (it.lc.indexOf(' ' + q) !== -1 ? 1 : 2);
+                var bucket = b[rank][it.type === 'series' ? 0 : 1];
+                if (bucket.length >= lim) continue;
                 var key = it.type.charAt(0) + it.id;
                 if (got[key]) continue;
                 got[key] = true;
-                if (it.type === 'series') out.push({ series_id: it.id, name: it.name, cover: it.icon, __type: 'series' });
-                else                      out.push({ stream_id: it.id, name: it.name, stream_icon: it.icon,
-                                                     container_extension: it.ext, __type: 'movie' });
+                bucket.push(it);
             }
-            return out;
+            var out = [];
+            for (var r = 0; r < 3 && out.length < lim; r++) {
+                var se = b[r][0], mo = b[r][1], n = Math.max(se.length, mo.length);
+                for (var j = 0; j < n && out.length < lim; j++) {
+                    if (j < se.length) out.push(se[j]);
+                    if (j < mo.length && out.length < lim) out.push(mo[j]);
+                }
+            }
+            return out.map(function (it) {
+                return it.type === 'series'
+                    ? { series_id: it.id, name: it.name, cover: it.icon, __type: 'series' }
+                    : { stream_id: it.id, name: it.name, stream_icon: it.icon, container_extension: it.ext, __type: 'movie' };
+            });
+        }
+
+        function pause() { paused = true; }
+        function resume() {
+            paused = false;
+            var r = resumeWalk; resumeWalk = null;
+            if (r) r();
         }
 
         return {
+            pause: pause,
+            resume: resume,
             load: load,
             search: search,
             isReady: function () { return ready; }
@@ -175,6 +207,8 @@
         self.onmessage = function (e) {
             var d = e.data || {};
             if (d.cmd === 'load') idx.load(d.urls);
+            else if (d.cmd === 'pause') idx.pause();
+            else if (d.cmd === 'resume') idx.resume();
             else if (d.cmd === 'search') {
                 self.postMessage({ cmd: 'results', reqId: d.reqId, q: (d.q || '').toLowerCase(),
                                    items: idx.search(d.q, d.limit), ready: idx.isReady() });

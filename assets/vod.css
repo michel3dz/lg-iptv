@@ -702,3 +702,31 @@ body {
     padding: 4rem 2.5rem;
     font-size: 1.25rem; color: rgba(255,255,255,0.45);
 }
+
+/* Favourites panel with nothing in it yet. */
+.vod-cat-empty {
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    line-height: 1.4;
+    color: rgba(255, 255, 255, 0.55);
+    white-space: normal;
+}
+
+/* webOS 5 and older: a 34px blur over the whole screen is one of the most
+   expensive things their GPU can be asked to draw, and the detail view
+   repaints over it on every key press. A dimmed poster reads the same. */
+html.plat-legacy #vod-detail { background: #08090d; }
+html.plat-legacy #vod-detail-backdrop {
+    -webkit-filter: none;
+    filter: none;
+    -webkit-transform: none;
+    transform: none;
+    opacity: 0.22;
+}
+
+/* While a title is open it covers the whole screen: hide what is under it
+   (state kept), so the TV doesn't keep painting rails, search results and
+   their posters behind an opaque view. */
+body.vod-detail-open #vod-app,
+body.vod-detail-open #vod-search-overlay,
+body.vod-detail-open #vod-category { visibility: hidden; }

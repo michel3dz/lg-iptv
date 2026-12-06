@@ -19,7 +19,26 @@ var searchTimer = null, searchReqId = 0;
 var searchWorker = null, searchReady = false, searchUseWorker = false;
 var searchIndex = null;        // main-thread fallback (VodSearchIndex)
 
+/* The index is ~50 MB on a large panel. Kept while search is in use (and
+   while a title opened from it is on screen), dropped after a few minutes
+   closed so browsing the rails doesn't carry it; reopening rebuilds it. */
+var SEARCH_KEEP_MS = 3 * 60 * 1000, searchDropTimer = null;
+function dropSearchIndex() {
+    searchDropTimer = null;
+    if (!elSearch.hidden) return;
+    if (searchWorker) { try { searchWorker.terminate(); } catch (e) {} }
+    searchWorker = null; searchUseWorker = false; searchIndex = null; searchReady = false;
+}
+
+/* Called by the detail view: no indexing while a title is on screen. */
+function pauseSearchIndex(on) {
+    var cmd = on ? 'pause' : 'resume';
+    if (searchWorker) searchWorker.postMessage({ cmd: cmd });
+    else if (searchIndex && searchIndex[cmd]) searchIndex[cmd]();
+}
+
 function openSearch() {
+    if (searchDropTimer) { clearTimeout(searchDropTimer); searchDropTimer = null; }
     prevZone = zone;
     elSearch.hidden = false;
     elSearchGrid.innerHTML = '';
@@ -37,6 +56,8 @@ function closeSearch() {
     elSearchGrid.innerHTML = '';
     focusZone('rails');
     paintRailFocus();
+    if (searchDropTimer) clearTimeout(searchDropTimer);
+    searchDropTimer = setTimeout(dropSearchIndex, SEARCH_KEEP_MS);
 }
 
 function searchUrls() {

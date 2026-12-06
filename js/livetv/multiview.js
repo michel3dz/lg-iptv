@@ -193,10 +193,11 @@ window.Multiview = (function () {
         KEY_HINT = null;
 
         _root.appendChild(Dom.el('div', { id: 'mv-hint' }, [
-            Dom.el('span.mv-key', { text: '◀ ▲ ▼ ▶' }), ' switch tile   ',
-            Dom.el('span.mv-key', { text: 'OK' }), ' zoom   ',
-            Dom.el('span.mv-key', { text: 'CH +/−' }), ' change channel   ',
-            Dom.el('span.mv-key', { text: 'BACK' }), ' exit'
+            /* Arrows as SVG: webOS 3 fonts have no geometric-shape glyphs. */
+            Dom.el('span.mv-key', { html: '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M17 4.5L4.5 12 17 19.5z"/></svg><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 17L12 4.5 19.5 17z"/></svg><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7L12 19.5 19.5 7z"/></svg><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg>' }), ' ' + I18n.t('mv.hint_switch') + '   ',
+            Dom.el('span.mv-key', { text: 'OK' }), ' ' + I18n.t('mv.hint_zoom') + '   ',
+            Dom.el('span.mv-key', { text: 'CH +/-' }), ' ' + I18n.t('mv.hint_channel') + '   ',
+            Dom.el('span.mv-key', { text: 'BACK' }), ' ' + I18n.t('mv.hint_exit')
         ]));
 
         document.body.appendChild(_root);

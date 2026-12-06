@@ -12,19 +12,9 @@ var detailItem = null, detailIsSeries = false, seasonsData = null, activeSeason 
 
 function setText(id, txt) { var el = document.getElementById(id); if (el) el.textContent = txt || ''; }
 
-function openDetail(item) {
-    detailItem = item;
-    detailIsSeries = item.__type ? (item.__type === 'series') : (activeType === 'series' || !!item.series_id);
-    prevZone = zone;
-
-    /* The backdrop is blurred 34px across the whole screen, so the card's own
-       w342 thumbnail — already decoded — is all it needs; a full-size poster
-       there was a second huge bitmap for something drawn as a smear. */
-    var icon = posterOf(item);
-    document.getElementById('vod-detail-poster').src = icon ? sizedPoster(icon, 'w500') : BLANK_GIF;
-    var bd = document.getElementById('vod-detail-backdrop');
-    bd.style.backgroundImage = icon ? 'url("' + sizedPoster(icon, 'w342') + '")' : 'none';
-
+/* Title, plot, credits and badges. Run again when get_series_info arrives:
+   titles opened from search carry only a name and a cover. */
+function fillDetailText(item) {
     setText('vod-detail-title', titleOf(item));
     setText('vod-detail-plot', item.plot || item.description || '');
     setText('vod-detail-cast', item.cast || '');
@@ -38,6 +28,22 @@ function openDetail(item) {
     if (item.genre)     meta.push('<span class="vod-meta-badge">' + escHtml(item.genre) + '</span>');
     if (item.duration)  meta.push('<span class="vod-meta-badge">' + escHtml(item.duration) + '</span>');
     document.getElementById('vod-detail-meta').innerHTML = meta.join('');
+}
+
+function openDetail(item) {
+    detailItem = item;
+    detailIsSeries = item.__type ? (item.__type === 'series') : (activeType === 'series' || !!item.series_id);
+    prevZone = zone;
+
+    /* The backdrop is blurred 34px across the whole screen, so the card's own
+       w342 thumbnail — already decoded — is all it needs; a full-size poster
+       there was a second huge bitmap for something drawn as a smear. */
+    var icon = posterOf(item);
+    document.getElementById('vod-detail-poster').src = icon ? sizedPoster(icon, 'w500') : BLANK_GIF;
+    var bd = document.getElementById('vod-detail-backdrop');
+    bd.style.backgroundImage = icon ? 'url("' + sizedPoster(icon, 'w342') + '")' : 'none';
+
+    fillDetailText(item);
 
     var seasonsBox = document.getElementById('vod-seasons');
     var playBtn = document.getElementById('vod-play-btn');
@@ -46,6 +52,8 @@ function openDetail(item) {
 
     elDetail.hidden = false;
     detailFocus = 0;
+    if (typeof pauseSearchIndex === 'function') pauseSearchIndex(true);
+    document.body.classList.add('vod-detail-open');
 
     if (detailIsSeries) {
         playBtn.style.display = 'none';
@@ -78,6 +86,8 @@ function updateListBtn() {
    browsing 200 titles in a category would throw away the user's place. */
 function closeDetail() {
     elDetail.hidden = true;
+    if (typeof pauseSearchIndex === 'function') pauseSearchIndex(false);
+    document.body.classList.remove('vod-detail-open');
     document.getElementById('vod-detail-backdrop').style.backgroundImage = 'none';
     document.getElementById('vod-detail-poster').src = BLANK_GIF;
     detailItem = null; seasonsData = null;
@@ -205,6 +215,17 @@ function loadSeries(item) {
                 }
             } catch (e) {}
             if (detailItem !== item) return;
+            var inf = data && data.info;
+            if (inf) {
+                var filled = false;
+                ['plot', 'cast', 'director', 'genre', 'releaseDate', 'release_date', 'rating', 'rating_5based', 'year'].forEach(function (k) {
+                    if ((item[k] === undefined || item[k] === null || item[k] === '') && inf[k] !== undefined && inf[k] !== null && inf[k] !== '') {
+                        item[k] = inf[k]; filled = true;
+                    }
+                });
+                if (!item.cover && inf.cover) item.cover = inf.cover;
+                if (filled) fillDetailText(item);
+            }
             var eps = data && data.episodes;
             if (!eps) { list.innerHTML = '<div class="vod-ep-loading">' + I18n.t('vod.no_episodes') + '</div>'; return; }
             seasonsData = eps;
@@ -229,17 +250,25 @@ function loadSeries(item) {
    the time an episode ends. Kept slim — this rides in localStorage. */
 var PLAYLIST_CAP = 120;
 
-function buildPlaylist(eps) {
-    return eps.slice(0, PLAYLIST_CAP).map(function (ep) {
-        var num = ep.episode_num != null ? ep.episode_num : '';
-        return {
-            id:    ep.id,
-            ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
-            num:   num,
-            title: ep.title || I18n.t('vod.episode_n', { n: num }),
-            subs:  Subs.fromEpisode(ep, cfg)
-        };
-    });
+function epEntry(ep) {
+    var num = ep.episode_num != null ? ep.episode_num : '';
+    return {
+        id:    ep.id,
+        ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
+        num:   num,
+        title: ep.title || I18n.t('vod.episode_n', { n: num }),
+        subs:  Subs.fromEpisode(ep, cfg)
+    };
+}
+
+/* Up to PLAYLIST_CAP episodes around `idx`, for the player's Next episode.
+   It used to be the first 120 of the season, and the list showed only those:
+   on long seasons (soaps, anime) later episodes were missing, and resuming
+   one of them lost its subtitles and Next episode. */
+function playlistAround(eps, idx) {
+    var start = Math.max(0, Math.min(idx - 5, eps.length - PLAYLIST_CAP));
+    var list = eps.slice(start, start + PLAYLIST_CAP).map(epEntry);
+    return { list: list, index: idx - start };
 }
 
 function selectSeason(sn) {
@@ -250,27 +279,33 @@ function selectSeason(sn) {
     var list = document.getElementById('vod-episode-list');
     list.innerHTML = '';
     var eps = (seasonsData && seasonsData[sn]) || [];
-    var playlist = buildPlaylist(eps);
     var seriesName = detailItem ? titleOf(detailItem) : '';
 
-    playlist.forEach(function (item, idx) {
+    /* Rows need only number and title; the full entry (subtitles included)
+       is built on play, for the episodes the player gets. */
+    var frag = document.createDocumentFragment();
+    eps.forEach(function (ep, idx) {
+        var num = ep.episode_num != null ? ep.episode_num : '';
         var row = document.createElement('button');
         row.className = 'vod-ep-row';
         row.innerHTML =
-            '<span class="vod-ep-num">' + escHtml(item.num) + '</span>' +
-            '<span class="vod-ep-name">' + escHtml(item.title) + '</span>' +
-            '<span class="vod-ep-play">▶</span>';
-        row.addEventListener('click', function () { playEpisode(playlist, idx, sn, seriesName); });
-        list.appendChild(row);
+            '<span class="vod-ep-num">' + escHtml(num) + '</span>' +
+            '<span class="vod-ep-name">' + escHtml(ep.title || I18n.t('vod.episode_n', { n: num })) + '</span>' +
+            '<span class="vod-ep-play">' + EP_PLAY_ICON + '</span>';
+        row.addEventListener('click', function () { playEpisode(eps, idx, sn, seriesName); });
+        frag.appendChild(row);
     });
+    list.appendChild(frag);
     paintDetailFocus();
 }
+var EP_PLAY_ICON = '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg>';
 
-/* Start one episode of a season. The whole season travels with it so the
-   player can move to the next one on its own. */
-function playEpisode(playlist, idx, season, seriesName) {
-    var item = playlist[idx];
-    if (!item) return;
+/* Start one episode of a season. The episodes around it travel with it so
+   the player can move to the next one on its own. */
+function playEpisode(eps, idx, season, seriesName) {
+    if (!eps[idx]) return;
+    var pl = playlistAround(eps, idx);
+    var item = pl.list[pl.index];
     var meta = {
         type: 'episode', id: item.id, ext: item.ext,
         name: (seriesName ? seriesName + ' · ' : '') + item.title,
@@ -279,7 +314,7 @@ function playEpisode(playlist, idx, season, seriesName) {
         season: season, episode: item.num,
         subs: item.subs,
         series_name: seriesName,
-        playlist: playlist, playlist_index: idx,
+        playlist: pl.list, playlist_index: pl.index,
         search_name: seriesName,
         tmdb_id: (detailItem && detailItem._tmdb) || '',
         imdb_id: (detailItem && detailItem._imdb) || ''
@@ -479,18 +514,18 @@ function resumeEpisode(entry, build) {
             }
             if (!list) { go(EMPTY_SUBS); return; }
 
-            var playlist = buildPlaylist(list);
             var idx = -1;
-            for (var j = 0; j < playlist.length; j++) {
-                if (String(playlist[j].id) === String(entry.id)) { idx = j; break; }
+            for (var j = 0; j < list.length; j++) {
+                if (String(list[j].id) === String(entry.id)) { idx = j; break; }
             }
             if (idx < 0) { go(EMPTY_SUBS); return; }
+            var pl = playlistAround(list, idx);
 
             var seriesName = (entry.name || '').split(' · ')[0] || '';
-            go(playlist[idx].subs, {
+            go(pl.list[pl.index].subs, {
                 series_name: seriesName,
-                playlist: playlist,
-                playlist_index: idx,
+                playlist: pl.list,
+                playlist_index: pl.index,
                 search_name: seriesName,
                 season: season
             });

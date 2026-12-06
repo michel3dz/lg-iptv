@@ -461,7 +461,7 @@
     }
 
     function fmtDelay(sec) {
-        var s = (sec > 0 ? '+' : sec < 0 ? '−' : '') + Math.abs(sec).toFixed(2) + 's';
+        var s = (sec > 0 ? '+' : sec < 0 ? '-' : '') + Math.abs(sec).toFixed(2) + 's';
         return sec === 0 ? '0.00s' : s;
     }
 
@@ -573,7 +573,7 @@
            through a whole season. Only offered once something is remembered. */
         if (typeof Episodes !== 'undefined' && Episodes.hasLearnedIntro()) {
             subsOptions.push({ kind: 'header', label: I18n.t('player.intro_skip') });
-            subsOptions.push({ kind: 'action', label: '↺  ' + I18n.t('player.forget_intro'), action: 'forget-intro' });
+            subsOptions.push({ kind: 'action', label: I18n.t('player.forget_intro'), action: 'forget-intro' });
             subsOptions.push({ kind: 'note', label:
                 I18n.t('player.forget_intro_note') });
             subsOptions.push({ kind: 'header', label: I18n.t('player.speed'), sep: true });
@@ -725,7 +725,7 @@
                     var extra = [];
                     if (r.lang) extra.push(String(r.lang).toUpperCase());
                     if (r.hearingImpaired) extra.push('HI');
-                    if (r.downloads) extra.push(r.downloads + '↓');
+                    if (r.downloads) extra.push(I18n.t('subs.downloads', { n: r.downloads }));
                     /* Lead with the film the provider matched, not the release
                        name — a wrong match is then obvious before downloading,
                        which is the whole accuracy problem in practice. Assrt has

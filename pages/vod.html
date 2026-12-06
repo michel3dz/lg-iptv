@@ -30,6 +30,11 @@
                 <button class="vod-nav-item" data-action="series">
                     <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M7 2l5 5 5-5"/></svg></span><span class="vod-nav-label" data-i18n="vod.series">Series</span>
                 </button>
+                <!-- Opens My List and the starred categories, in the same panel
+                     as the category list. -->
+                <button class="vod-nav-item" data-action="favourites">
+                    <span class="vod-nav-emoji"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span><span class="vod-nav-label" data-i18n="common.favourites">Favourites</span><span class="vod-nav-chev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span>
+                </button>
                 <!-- Opens the category list in place of these items; hidden by
                      nav.js while the active section has no categories. -->
                 <button class="vod-nav-item" data-action="categories">
@@ -51,7 +56,7 @@
         <div id="vod-rails"></div>
         <div id="vod-status" class="vod-status">
             <div class="vod-spinner"></div>
-            <span id="vod-status-text" data-i18n="vod.vod_status_text">Loading…</span>
+            <span id="vod-status-text" data-i18n="vod.vod_status_text">Loading</span>
         </div>
     </div>
 

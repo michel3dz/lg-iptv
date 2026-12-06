@@ -13,6 +13,8 @@ var zone = 'rails', prevZone = 'rails';
 var sidebarIndex = 1;                // index into sidebarItems() (only what is shown)
 var sidebarSub   = 'item';           // 'item' | 'star' — see sidebarStarFor()
 var sidebarMode  = 'nav';            // 'nav' sections | 'cats' category list
+var sidebarList  = 'all';            // what 'cats' mode lists: 'all' categories | 'fav'
+var MY_LIST_ID   = '__mylist';       // data-cat-id of the My List rail
 var railIndex = 0, cardIndex = 0;
 var detailFocus = 0;
 var searchFocus = 0;
@@ -38,16 +40,21 @@ function sidebarItems() {
    ★ that pins the whole category to the top of the rails — the same
    two-control shape as Live TV's sidebar, so the D-pad behaves identically
    on both screens. */
+/* The same panel also lists the favourites ('fav'): My List first, then the
+   starred categories, each keeping its ★ so it can be unstarred from here. */
 function renderSidebarCats() {
     var wrap = document.getElementById('vod-nav-cats');
     wrap.innerHTML = '';
-    var list = (cats[activeType] || []).filter(function (c) {
+    var all = (cats[activeType] || []).filter(function (c) {
         return !hidden[activeType].has(String(c.category_id));
     });
     /* No categories → no "Categories" entry to open an empty list with. */
     var catsBtn = document.querySelector('#vod-sidebar .vod-nav-item[data-action="categories"]');
-    if (catsBtn) catsBtn.hidden = !list.length;
-    if (!list.length) {
+    if (catsBtn) catsBtn.hidden = !all.length;
+    var fav = sidebarList === 'fav';
+    var list = fav ? all.filter(function (c) { return Favourites.isCategory(activeType, String(c.category_id)); }) : all;
+    var hasMyList = fav && loadWatchlist().length > 0;
+    if (!fav && !list.length) {
         if (sidebarMode === 'cats') { setSidebarMode('nav'); if (zone === 'sidebar') paintSidebarFocus(); }
         return;
     }
@@ -57,11 +64,30 @@ function renderSidebarCats() {
     head.className = 'vod-cat-header';
     head.innerHTML = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
     var headTx = document.createElement('span');
-    headTx.textContent = I18n.t('common.categories') + ' · ' +
+    headTx.textContent = I18n.t(fav ? 'common.favourites' : 'common.categories') + ' · ' +
                          I18n.t(activeType === 'series' ? 'vod.series' : 'vod.movies');
     head.appendChild(headTx);
     head.addEventListener('click', function () { showSidebarNav(); });
     wrap.appendChild(head);
+
+    if (hasMyList) {
+        var mlRow = document.createElement('div');
+        mlRow.className = 'vod-cat-row';
+        var ml = document.createElement('button');
+        ml.className = 'vod-cat-item';
+        ml.dataset.catId = MY_LIST_ID;
+        ml.textContent = I18n.t('vod.my_list');
+        ml.addEventListener('click', function () { jumpToCategory(MY_LIST_ID); });
+        mlRow.appendChild(ml);
+        wrap.appendChild(mlRow);
+    }
+    if (fav && !list.length && !hasMyList) {
+        var empty = document.createElement('div');
+        empty.className = 'vod-cat-empty';
+        empty.textContent = I18n.t('vod.favs_empty');
+        wrap.appendChild(empty);
+        return;
+    }
 
     var favIds = Favourites.categories(activeType);
     list.sort(function (a, b) {
@@ -96,7 +122,15 @@ function renderSidebarCats() {
                renderSidebarCats(), so the row this click came from is
                replaced — the caller re-paints the ring. */
             renderRails();
-            if (zone === 'sidebar') paintSidebarFocus();
+            /* The list re-sorts (starred first): stay on this category's ★,
+               not on whatever row now sits at the old position. */
+            if (zone === 'sidebar') {
+                var items = sidebarItems();
+                for (var k = 0; k < items.length; k++) {
+                    if (items[k].dataset.catId === id) { sidebarIndex = k; break; }
+                }
+                paintSidebarFocus();
+            }
         });
 
         row.appendChild(b);
@@ -144,8 +178,11 @@ function openSidebar() {
 }
 /* Swap the sections for the category list, on the category of the rail the
    user was on, if it has one. */
-function showSidebarCats() {
-    if (!document.querySelector('#vod-nav-cats .vod-cat-item')) return;
+function showSidebarCats(kind) {
+    sidebarList = kind === 'fav' ? 'fav' : 'all';
+    renderSidebarCats();
+    /* An empty favourites panel still opens, to say how to add some. */
+    if (sidebarList !== 'fav' && !document.querySelector('#vod-nav-cats .vod-cat-item')) return;
     focusZone('sidebar');
     sidebarEl().classList.add('expanded');
     setSidebarMode('cats');
@@ -160,11 +197,11 @@ function showSidebarCats() {
     sidebarSub = 'item';
     paintSidebarFocus();
 }
-/* Back from the category list to the sections, on "Categories". */
+/* Back from the list to the sections, on the entry that opened it. */
 function showSidebarNav() {
     setSidebarMode('nav');
     focusZone('sidebar');
-    sidebarIndex = navIndexOf('categories');
+    sidebarIndex = navIndexOf(sidebarList === 'fav' ? 'favourites' : 'categories');
     sidebarSub = 'item';
     paintSidebarFocus();
 }
@@ -195,7 +232,8 @@ function activateNav(item) {
     if (!item) return;
     var action = item.dataset.action;
     if (action === 'search') { collapseSidebar(); openSearch(); }
-    else if (action === 'categories') { showSidebarCats(); }
+    else if (action === 'categories') { showSidebarCats('all'); }
+    else if (action === 'favourites') { showSidebarCats('fav'); }
     else if (action === 'settings') { window.location.href = '../pages/settings.html'; }
     else {
         collapseSidebar();
@@ -340,8 +378,8 @@ window.addEventListener('keydown', function (e) {
             /* Step onto the row's ★ before leaving for the rails — same
                rule as Live TV's sidebar. RIGHT on "Categories" opens it,
                like a submenu, rather than closing the sidebar. */
-            if (sItem && sItem.dataset.action === 'categories') {
-                showSidebarCats();
+            if (sItem && (sItem.dataset.action === 'categories' || sItem.dataset.action === 'favourites')) {
+                showSidebarCats(sItem.dataset.action === 'favourites' ? 'fav' : 'all');
             } else if (sidebarSub !== 'star' && sidebarStarFor(sidebarIndex)) {
                 sidebarSub = 'star'; paintSidebarFocus();
             } else {

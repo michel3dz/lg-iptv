@@ -569,7 +569,7 @@ window.Subs = (function () {
             for (var i = 0; i < r.embedded.length && i < 4; i++) {
                 names.push(r.embedded[i].label || langName(r.embedded[i].lang) || I18n.t('common.unknown'));
             }
-            var list = names.join(', ') + (r.embedded.length > 4 ? ', …' : '');
+            var list = names.join(', ') + (r.embedded.length > 4 ? ' +' + (r.embedded.length - 4) : '');
             var msg = I18n.t('subs.why_embedded', { n: r.embedded.length, list: list });
             msg += ' ' + I18n.t(opts.hasHlsTier ? 'subs.why_embedded_hls' : 'subs.why_embedded_native', { fallback: fallback });
             return msg;

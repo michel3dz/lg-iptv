@@ -147,7 +147,7 @@ function renderRails() {
     // My List (saved titles, both types)
     var wl = loadWatchlist();
     if (wl.length) {
-        var wlRail = makeRail(I18n.t('vod.my_list'), '', '');
+        var wlRail = makeRail(I18n.t('vod.my_list'), '', MY_LIST_ID);
         wlRail.dataset.loaded = '1';
         wlRail.dataset.keep = '1';
         var wtrack = wlRail.querySelector('.vod-rail-track');

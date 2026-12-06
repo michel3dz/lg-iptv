@@ -228,7 +228,7 @@
         sec.className = 'cu-section'; sec.dataset.secId = id;
         var hdr = document.createElement('button');
         hdr.className = 'cu-section-hdr';
-        hdr.innerHTML = '<span class="cu-sec-chev">▾</span><span class="cu-sec-label">' + escHtml(label) +
+        hdr.innerHTML = '<span class="cu-sec-chev"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span><span class="cu-sec-label">' + escHtml(label) +
             '</span><span class="cu-sec-count">' + channels.length + '</span>';
         var list = document.createElement('div');
         list.className = 'cu-section-list';
@@ -274,7 +274,7 @@
         if (pins.length) {
             var cw = document.createElement('button');
             cw.className = 'cu-cw-nav' + (mainMode === 'cw' ? ' active' : '');
-            cw.innerHTML = '<span class="cu-cw-ico">▶</span><span class="cu-sec-label">' + escHtml(I18n.t('common.continue_watching')) + '</span>' +
+            cw.innerHTML = '<span class="cu-cw-ico"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg></span><span class="cu-sec-label">' + escHtml(I18n.t('common.continue_watching')) + '</span>' +
                 '<span class="cu-sec-count">' + pins.length + '</span>';
             cw.addEventListener('click', function () { openHome(); focusMain(); });
             elNav.appendChild(cw);
@@ -356,7 +356,7 @@
                 '<div class="cu-cw-channel">' + escHtml((p.channel_name || '') + ' · ' + slotLabel(p)) + '</div>' +
                 '<div class="cu-cw-when">' + escHtml(I18n.t('common.loading')) + '</div>';
             var play = document.createElement('div');
-            play.className = 'cu-cw-play'; play.textContent = '▶';
+            play.className = 'cu-cw-play'; play.innerHTML = '<svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg>';
             var unpin = document.createElement('button');
             unpin.className = 'cu-cw-unpin'; unpin.textContent = '★'; unpin.tabIndex = -1; unpin.title = I18n.t('catchup.unpin');
             unpin.addEventListener('click', function (e) { e.stopPropagation(); doUnpin(p.id); });
@@ -485,7 +485,7 @@
                 '<span class="cu-prog-time">' + escHtml(fmtTime(s) + ' – ' + fmtTime(en)) + '</span>' +
                 '<span class="cu-prog-title">' + escHtml(decode(e.title) || I18n.t('catchup.unknown_programme')) + '</span>' +
                 '<button class="cu-prog-pin' + (pinned ? ' active' : '') + '" tabindex="-1" title="Pin to Continue Watching">★</button>' +
-                '<span class="cu-prog-play">▶</span>';
+                '<span class="cu-prog-play"><svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l12.5 7.5L7 19.5z"/></svg></span>';
             row._listing = e;
             row.querySelector('.cu-prog-pin').addEventListener('click', function (ev) { ev.stopPropagation(); doTogglePin(e, row); });
             row.addEventListener('click', function () { playListing(currentCh.stream_id, currentCh.name, currentCh.stream_icon, e); });

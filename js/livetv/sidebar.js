@@ -76,7 +76,7 @@ function renderCategories(categories) {
     favSection.className = "cat-section"; favSection.id = "cat-section-favs";
     const favHdr = document.createElement("button");
     favHdr.className = "cat-section-hdr fav-section-hdr"; favHdr.id = "fav-section-hdr";
-    favHdr.innerHTML = `<span class="section-star">★</span><span class="section-label">${I18n.t("common.favourites")}</span><span class="section-chevron">▾</span>`;
+    favHdr.innerHTML = `<span class="section-star">★</span><span class="section-label">${I18n.t("common.favourites")}</span><span class="section-chevron"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>`;
     favHdr.onclick = () => {
         const isOpen = favSection.classList.toggle("open");
         if (isOpen) { activeCategory = "favs"; activeFavGroup = "all"; updateSidebarActive(); applyFilters(); }
@@ -99,7 +99,7 @@ function renderCategories(categories) {
         catSection.className = "cat-section"; catSection.id = "cat-section-cats";
         const catHdr = document.createElement("button");
         catHdr.className = "cat-section-hdr";
-        catHdr.innerHTML = `<span class="section-label">${I18n.t("common.categories")}</span><span class="section-chevron">▾</span>`;
+        catHdr.innerHTML = `<span class="section-label">${I18n.t("common.categories")}</span><span class="section-chevron"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>`;
         catHdr.onclick = () => catSection.classList.toggle("open");
         const catList = document.createElement("div");
         catList.className = "cat-section-list";
