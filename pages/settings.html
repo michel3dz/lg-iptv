@@ -267,37 +267,6 @@
                     </div>
                     <div id="subs-appearance-status" class="settings-status"></div>
 
-                    <div class="cat-section-label" style="margin-top:0.5rem" data-i18n="settings.opensubtitles">OpenSubtitles</div>
-                    <p class="panel-hint" data-i18n="settings.most_providers_embed_subtitles_in">
-                        Most providers embed subtitles in the video rather than supplying
-                        separate files, and this TV's decoder often can't read those. Searching
-                        OpenSubtitles sidesteps the provider entirely. Needs a free API key from
-                        opensubtitles.com/consumers. Adding your account login as well raises
-                        the daily download limit.
-                    </p>
-                    <div class="field-group">
-                        <label class="field-label" for="cfg-os-key" data-i18n="settings.api_key">API key</label>
-                        <input class="settings-input" id="cfg-os-key" type="text"
-                               placeholder="paste your API key" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_key_placeholder"/>
-                    </div>
-                    <div class="field-group">
-                        <label class="field-label" for="cfg-os-lang" data-i18n="settings.subtitle_language">Subtitle language</label>
-                        <select class="settings-input settings-select" id="cfg-os-lang"></select>
-                    </div>
-                    <div class="field-row">
-                        <div class="field-group">
-                            <label class="field-label" for="cfg-os-user" data-i18n="settings.username">Username <span class="field-hint" data-i18n="settings.optional">(optional)</span></label>
-                            <input class="settings-input" id="cfg-os-user" type="text"
-                                   placeholder="opensubtitles username" spellcheck="false" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_user_placeholder"/>
-                        </div>
-                        <div class="field-group">
-                            <label class="field-label" for="cfg-os-pass" data-i18n="settings.password">Password <span class="field-hint" data-i18n="settings.optional">(optional)</span></label>
-                            <input class="settings-input" id="cfg-os-pass" type="password"
-                                   placeholder="password" autocomplete="off"  data-i18n-placeholder="settings.cfg_os_pass_placeholder"/>
-                        </div>
-                    </div>
-                    <button class="settings-btn settings-btn-secondary" id="cfg-os-test-btn" data-i18n="settings.cfg_os_test_btn">Test connection</button>
-                    <div id="os-status" class="settings-status"></div>
                 </div>
 
                 <!-- Panel: EPG -->
@@ -429,7 +398,6 @@
 <script src="../dist/js/core/config.js"></script>
 <script src="../dist/js/data/favourites.js"></script>
 <script src="../assets/qrcode.js"></script>
-<script src="../dist/js/opensubtitles.js"></script>
 <script src="../dist/js/settings.js"></script>
 </body>
 </html>

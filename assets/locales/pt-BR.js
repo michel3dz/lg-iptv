@@ -203,6 +203,7 @@ I18n.add('pt-BR', {
     "player.err_dolby": "Este canal usa áudio Dolby — pressione VERMELHO para tentar outro player ou use a versão HD.",
     "player.err_try_red": "Pressione VERMELHO para tentar outro player.",
     "player.cant_play": "Não foi possível reproduzir este canal",
+    "player.vod_cant_play": "Não foi possível reproduzir este vídeo",
     "player.press_ok_sound": "Pressione OK para ter som",
     "player.reconnecting": "Reconectando",
     "player.engine": "Player: {name}",

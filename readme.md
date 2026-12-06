@@ -39,7 +39,8 @@ its tab strip, so no profile can be created. This fork fixes that and more.
 | Arrows, play icons and check marks showed as boxes | Drawn as SVG instead of font symbols |
 | Phone setup by QR code failed ("Network request failed") | The relay is reached through a certificate the TV trusts |
 | Series: keys seemed ignored, episodes couldn't be selected or played | Simpler remote navigation and one repaint per key press |
-| Play took a few seconds to open the player | The player opens at once and finds subtitles itself |
+| Play took a few seconds to open the player | The player opens at once |
+| Series stuttered while playing | The VOD player was rewritten as one small script that makes no extra requests while the video starts |
 
 It is also much lighter:
 
@@ -63,7 +64,7 @@ never "updated" back to a build without these fixes. The app id is unchanged
 - Xtream Codes API and M3U / M3U8 playlists
 - Live TV with EPG timeline, favourites (channels or whole categories) and catch-up
 - Multiview: up to four live channels at once, one audio (BLUE button)
-- VOD and series browser with resume, search and OpenSubtitles lookup
+- VOD and series browser with resume, search, Next episode, audio tracks and subtitles
 - Remote-friendly UI, no ads, no bundled channels
 
 No IPTV service is included. You need your own.
@@ -155,7 +156,8 @@ packages `build/app` with `ares-package` and publishes a release with the
 | `js/polyfills.js` | Shims for webOS 3/4/5 (fetch, AbortController, `Array.from`, …). Loads first. |
 | `js/core/` | `store` (localStorage), `net` (HTTP), `dom` (focus, key codes), `config` (profiles, Xtream URLs). |
 | `js/data/` | Provider clients: `xtream`, `m3u`, `subtitles`, `favourites`. |
-| `js/player/` | Codecs, engine preferences, the tiered `IPTVPlayer`. |
+| `js/player/` | Live TV player: codecs, engine preferences, the tiered `IPTVPlayer`. |
+| `js/player-vod.js` | The whole VOD / catch-up player, in one file. |
 | `js/livetv/` | Live TV: state, EPG, channels, sidebar, PiP, multiview. |
 | `js/*.js` | One entry script per page: `app` (Live TV), `vod`, `catchup`, `settings`, `home`. |
 | `assets/i18n.js`, `assets/locales/` | Translations: one file per language, keyed like `livetv.now`. `en.js` is the reference. |

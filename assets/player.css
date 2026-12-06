@@ -136,72 +136,48 @@ html body.livetv-fs #pip-wrap { margin: 0; }
     font-family: 'SF Mono', 'Consolas', monospace;
 }
 
-/* ── Subtitle picker ──────────────────────────────────────────────────── */
+/* ── VOD audio / subtitle picker ──────────────────────────────────────────
+   Flat on purpose: no blur, no soft shadow, no transitions. On the old webOS
+   sets every one of those turned a key press into several large repaints
+   over the video. */
 #subs-menu {
     position: absolute;
     right: 2.5rem;
-    bottom: 7.625rem;
+    bottom: 9rem;
     min-width: 21rem;
-    max-height: 60vh;
-    overflow-y: auto;
+    max-width: 34rem;
     background: rgba(18,20,28,0.96);
-    border: 1px solid rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.16);
     border-radius: 1rem;
     padding: 0.625rem;
     z-index: 30;
-    box-shadow: 0 18px 50px rgba(0,0,0,0.6);
-    -webkit-backdrop-filter: blur(14px);
-    backdrop-filter: blur(14px);
 }
 #subs-menu-title {
     font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
     letter-spacing: 0.07em; color: rgba(255,255,255,0.5);
     padding: 0.375rem 0.75rem 0.625rem;
 }
+#subs-menu-list { position: relative; max-height: 50vh; overflow-y: auto; }
 .subs-opt {
     display: block; width: 100%; text-align: left;
     padding: 0.8125rem 0.875rem; margin: 0.125rem 0;
     border: none; border-radius: 0.6875rem;
     background: transparent; color: #fff;
     font-size: 1rem; font-family: inherit; cursor: pointer;
-    -webkit-transition: background 0.12s ease; transition: background 0.12s ease;
 }
+.subs-opt.tv-focus-visible { background: rgba(255,255,255,0.18); outline: none; }
 .subs-opt.current::after {                 /* a drawn check: no ✓ glyph on webOS 3 */
     content: ""; display: inline-block; width: 0.32em; height: 0.66em; margin-left: 0.6em;
     border: solid var(--accent, #3b82f6); border-width: 0 0.14em 0.14em 0;
     -webkit-transform: rotate(45deg); transform: rotate(45deg); vertical-align: 0.05em;
 }
-
-/* Two-line rows: matched title on top, release/metadata beneath. Used by the
-   OpenSubtitles picker so a wrong match is visible before downloading. */
-.subs-two-line { line-height: 1.35; }
-.subs-opt-sub {
-    display: block;
-    margin-top: 0.15rem;
-    font-size: 0.8125rem;
-    color: rgba(255,255,255,0.5);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.subs-opt.tv-focus-visible .subs-opt-sub { color: rgba(255,255,255,0.72); }
-.subs-opt.tv-focus-visible { background: rgba(255,255,255,0.16); outline: none; }
-
-/* Section headers and the "no other audio tracks" note. Neither is focusable —
-   moveSubs() steps over them — so they get no hover/focus styling. */
-.subs-head {
-    padding: 0.5rem 0.875rem 0.375rem;
-    font-size: 0.75rem; font-weight: 700;
-    text-transform: uppercase; letter-spacing: 0.07em;
-    color: rgba(255,255,255,0.45);
-}
 .subs-note {
     padding: 0.375rem 0.875rem 0.625rem;
-    font-size: 0.8125rem; line-height: 1.45;
-    color: rgba(255,255,255,0.42);
-    max-width: 17rem;
+    font-size: 0.875rem; line-height: 1.45;
+    color: rgba(255,255,255,0.55);
 }
-.subs-sep { margin-top: 0.625rem; border-top: 1px solid rgba(255,255,255,0.12); padding-top: 1rem; }
 
-/* ── Transient note over the video ───────────────────────────────────────── */
+/* ── Short notice over the video (engine switched, press OK for sound) ──── */
 #player-note {
     position: fixed; left: 50%; bottom: 11rem; z-index: 40;
     max-width: 46rem; padding: 0.875rem 1.25rem;
@@ -210,30 +186,23 @@ html body.livetv-fs #pip-wrap { margin: 0; }
     border: 1px solid rgba(255,255,255,0.14);
     border-radius: 0.875rem;
     color: #fff; font-size: 1rem; line-height: 1.45; text-align: center;
-    pointer-events: none; opacity: 0;
-    -webkit-transition: opacity 0.25s ease; transition: opacity 0.25s ease;
+    pointer-events: none; display: none;
 }
-#player-note.note-visible { opacity: 1; }
+#player-note.note-visible { display: block; }
 
-/* ── Stepper rows (value adjusted in place with LEFT/RIGHT) ──────────────── */
-.subs-stepper {
-    display: flex; align-items: center; justify-content: space-between;
+/* ── GREEN diagnostics ─────────────────────────────────────────────────── */
+#player-diag {
+    position: fixed; top: 1rem; left: 1rem; z-index: 99;
+    max-width: calc(100% - 2rem);
+    background: rgba(0,0,0,0.85); color: #43e57a;
+    font: 0.875rem/1.6 monospace; padding: 0.875rem 1.125rem; border-radius: 0.75rem;
+    white-space: pre-wrap; word-wrap: break-word; pointer-events: none;
 }
-.subs-step-label { margin-right: 1.25rem; }
-.subs-step-value {
-    font-weight: 700; color: var(--accent, #3b82f6);
-    white-space: nowrap; font-variant-numeric: tabular-nums;
-}
-/* The ‹ › affordance appears only on the focused row, so the menu stays quiet
-   until the control is actually the one the D-pad will act on. */
-.subs-stepper.tv-focus-visible .subs-step-value::before { content: "‹ "; color: rgba(255,255,255,0.75); }
-.subs-stepper.tv-focus-visible .subs-step-value::after  { content: " ›"; color: rgba(255,255,255,0.75); }
 
 /* ── Subtitle cue rendering ───────────────────────────────────────────────
    Size, style and colour are independent classes on the <video> so they can be
-   combined freely. ::cue only accepts a narrow set of properties (colour,
-   background, font, text-shadow) — positioning is done from JS via cue.line,
-   because ::cue cannot move a cue. */
+   combined freely (Settings → Subtitles). ::cue only accepts a narrow set of
+   properties: colour, background, font, text-shadow. */
 #player::cue { line-height: 1.3; }
 
 #player.subs-md::cue { font-size: 100%; }
@@ -249,70 +218,6 @@ html body.livetv-fs #pip-wrap { margin: 0; }
 #player.cue-white::cue  { color: #ffffff; }
 #player.cue-yellow::cue { color: #ffe14d; }
 #player.cue-cyan::cue   { color: #7fe9ff; }
-
-/* ── ASS / SSA overlay ────────────────────────────────────────────────────
-   .ass subtitles carry their own styling, positioning and alignment, none of
-   which ::cue can express, so they are drawn as real elements by
-   player/ass.js instead of through a <track>. See that file for why the usual
-   libraries (assjs, libass-wasm) are not an option on this compatibility floor.
-
-   The overlay is sized in JS to the PICTURE rather than the <video> box — those
-   differ whenever the film's aspect ratio does not match the screen's, and the
-   difference is where a bottom-aligned line lands.
-
-   pointer-events:none matters on the touch/pointer TVs: the overlay covers the
-   whole picture, and without it every tap meant for the video would be
-   swallowed by a transparent subtitle layer. */
-#ass-overlay {
-    position: absolute;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 5;                       /* over the video, under the OSD (z-index 10) */
-    font-family: 'LG Smart UI', 'Helvetica Neue', Arial, sans-serif;
-    line-height: 1.2;
-    text-align: center;
-    /* No font-size here on purpose: every span carries its own, computed from
-       the script's PlayRes, so an inherited size would only ever be wrong. */
-}
-
-/* The nine alignment cells of the ASS keypad grid. Lines flow normally inside
-   a cell, which is what stacks simultaneous dialogue correctly without any
-   measuring — see ensureZones() in player/ass.js. */
-#ass-overlay .ass-zone { position: absolute; left: 0; right: 0; }
-
-/* The layer holding \pos lines, which carry their own coordinates. Stretched
-   over the overlay so those coordinates resolve against the picture. */
-#ass-overlay .ass-free { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-
-#ass-overlay .ass-zone-1,
-#ass-overlay .ass-zone-2,
-#ass-overlay .ass-zone-3 { bottom: 0; }
-
-#ass-overlay .ass-zone-4,
-#ass-overlay .ass-zone-5,
-#ass-overlay .ass-zone-6 {
-    top: 50%;
-    -webkit-transform: translateY(-50%);
-    transform: translateY(-50%);
-}
-
-#ass-overlay .ass-zone-7,
-#ass-overlay .ass-zone-8,
-#ass-overlay .ass-zone-9 { top: 0; }
-
-#ass-overlay .ass-zone-1,
-#ass-overlay .ass-zone-4,
-#ass-overlay .ass-zone-7 { text-align: left; }
-
-#ass-overlay .ass-zone-2,
-#ass-overlay .ass-zone-5,
-#ass-overlay .ass-zone-8 { text-align: center; }
-
-#ass-overlay .ass-zone-3,
-#ass-overlay .ass-zone-6,
-#ass-overlay .ass-zone-9 { text-align: right; }
-
-#ass-overlay .ass-line { white-space: pre-wrap; word-wrap: break-word; }
 
 /* ══════════════════════════════════════════════════════════════════════
    LIVE TV — PiP bar (channel name + fullscreen button)
@@ -448,31 +353,25 @@ body.livetv-fs #fs-osd { font-size: 1.25rem; }
 
 /* ══════════════════════════════════════════════════════════════════════
    VOD PLAYER PAGE — full-screen standalone player (player.html)
-   ══════════════════════════════════════════════════════════════════════ */
-
-/* Shell — overrides base.css body for the player page only.
-   Applied via .vod-player-page on <body> in player.html.        */
+   ══════════════════════════════════════════════════════════════════════
+   Kept deliberately cheap to draw: the OSD appears and disappears at once
+   (no fade), nothing is blurred and focus is a solid ring rather than a
+   soft shadow. Each of those, on a webOS 3 set, was a full-screen repaint
+   over the playing video. */
 .vod-player-page {
     margin: 0; padding: 0;
     width: 100%; height: 100%;
     overflow: hidden;
     background: #000;
 }
-
-/* On the player page the video fills the viewport, not pip-wrap */
 .vod-player-page #pip-wrap {
     position: fixed; top: 0; right: 0; bottom: 0; left: 0;
     width: 100% !important; height: 100% !important;
     border-radius: 0 !important;
     border: none !important;
 }
+.vod-player-page #player-msg { position: fixed; }
 
-/* player-msg needs fixed positioning when pip-wrap is full-screen */
-.vod-player-page #player-msg {
-    position: fixed;
-}
-
-/* ── VOD OSD wrapper ──────────────────────────────────────────────── */
 #osd {
     position: fixed;
     top: 0; right: 0; bottom: 0; left: 0;
@@ -483,168 +382,94 @@ body.livetv-fs #fs-osd { font-size: 1.25rem; }
     background:
         linear-gradient(180deg, rgba(0,0,0,0.75) 0%, transparent 22%),
         linear-gradient(0deg,   rgba(0,0,0,0.85) 0%, transparent 32%);
-    transition: opacity 0.35s ease;
-    pointer-events: none;
 }
-#osd.osd-hidden        { opacity: 0; pointer-events: none !important; }
-#osd:not(.osd-hidden)  { pointer-events: auto; opacity: 1; }
+#osd.osd-hidden { display: none; }
 
-/* ── VOD OSD top bar ──────────────────────────────────────────────── */
 #osd-top {
     display: flex;
     align-items: center;
-    gap: 1.125rem;
     padding: 1.75rem 2.25rem 0;
 }
-
+#osd-top > * + * { margin-left: 1.125rem; }
 #player-title {
     font-size: 1.375rem;
     font-weight: 700;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-shadow: 0 1px 8px rgba(0,0,0,0.8);
     max-width: calc(100vw - 11.25rem);
 }
 
-/* ── VOD OSD bottom bar ───────────────────────────────────────────── */
-#osd-bottom {
-    padding: 0 2.25rem 2rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.875rem;
-}
-
-/* ── Progress row ─────────────────────────────────────────────────── */
+#osd-bottom { padding: 0 2.25rem 2rem; }
 #osd-progress-wrap {
     display: flex;
     align-items: center;
-    gap: 0.875rem;
+    margin-bottom: 0.875rem;
 }
-
 #osd-time-cur,
 #osd-time-dur {
     font-size: 0.9375rem; font-weight: 700;
-    color: rgba(255,255,255,0.8);
-    min-width: 3rem; flex-shrink: 0;
-    text-shadow: 0 1px 4px rgba(0,0,0,0.8);
-    font-variant-numeric: tabular-nums;
+    color: rgba(255,255,255,0.85);
+    min-width: 3.5rem; flex-shrink: 0;
 }
-#osd-time-dur { text-align: right; }
-
+#osd-time-cur { margin-right: 0.875rem; }
+#osd-time-dur { margin-left: 0.875rem; text-align: right; }
 #osd-seek-track {
-    flex: 1; height: 0.3125rem;
+    -webkit-box-flex: 1; -webkit-flex: 1; flex: 1;
+    height: 0.3125rem;
     background: rgba(255,255,255,0.2);
     border-radius: 0.1875rem; position: relative;
-    cursor: pointer; transition: height 0.15s;
 }
-#osd:not(.osd-hidden) #osd-seek-track:hover { height: 0.5rem; }
-
-#osd-seek-buf {
-    position: absolute; left: 0; top: 0; bottom: 0;
-    background: rgba(255,255,255,0.25);
-    border-radius: 0.1875rem; width: 0%;
-    pointer-events: none;
-}
+#osd-seek-buf,
 #osd-seek-fill {
-    position: absolute; left: 0; top: 0; bottom: 0;
-    background: var(--accent);
-    border-radius: 0.1875rem; width: 0%;
-    pointer-events: none;
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+    border-radius: 0.1875rem;
 }
-#osd-seek-thumb {
-    position: absolute; top: 50%;
-    transform: translate(-50%, -50%) scale(0);
-    width: 1rem; height: 1rem;
-    background: #fff; border-radius: 50%;
-    box-shadow: 0 0 6px rgba(0,0,0,0.6);
-    pointer-events: none;
-    transition: transform 0.15s; left: 0%;
-}
-#osd:not(.osd-hidden) #osd-seek-track:hover #osd-seek-thumb {
-    transform: translate(-50%, -50%) scale(1);
-}
+#osd-seek-buf  { background: rgba(255,255,255,0.25); }
+#osd-seek-fill { background: var(--accent); }
 
-/* ── Controls row ─────────────────────────────────────────────────── */
 #osd-controls {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 1.25rem;
 }
+#osd-controls > * + * { margin-left: 1.25rem; }
 
-/* ── Shared OSD button ────────────────────────────────────────────── */
 .osd-btn {
     display: flex; align-items: center; justify-content: center;
     background: rgba(255,255,255,0.12);
-    border: 1px solid rgba(255,255,255,0.18);
+    border: 2px solid rgba(255,255,255,0.18);
     border-radius: 50%; color: #fff; cursor: pointer;
-    transition: background 0.15s, transform 0.12s, box-shadow 0.15s;
-    flex-shrink: 0; backdrop-filter: blur(6px);
-}
-.osd-btn:hover {
-    background: rgba(255,255,255,0.22);
-    transform: scale(1.08);
+    flex-shrink: 0; padding: 0;
 }
 .osd-btn.tv-focus-visible {
-    background: rgba(229,0,30,0.35);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(229,0,30,0.5);
-    transform: scale(1.12);
+    background: rgba(229,0,30,0.45);
+    border-color: #fff;
     outline: none;
 }
-
 #player-back-btn { width: 2.875rem; height: 2.875rem; }
-
 .osd-ctrl-btn { width: 3.25rem; height: 3.25rem; }
-
 .osd-ctrl-play {
     width: 4rem; height: 4rem;
-    background: rgba(229,0,30,0.7) !important;
-    border-color: var(--accent) !important;
+    background: rgba(229,0,30,0.7);
+    border-color: var(--accent);
 }
-.osd-ctrl-play:hover          { background: var(--accent) !important; }
-.osd-ctrl-play.tv-focus-visible {
-    background: var(--accent) !important;
-    box-shadow: 0 0 0 4px rgba(229,0,30,0.55) !important;
-}
+.osd-ctrl-play.tv-focus-visible { background: var(--accent); border-color: #fff; }
 
-/* ══════════════════════════════════════════════════════════════════════════
-   Skip intro / Next episode pill
-   ══════════════════════════════════════════════════════════════════════════
-   Bottom-right, above the OSD's z-index so it stays readable when the controls
-   come up, and shown by playback position rather than by the OSD — the point
-   is to skip something without waking the controls first.
-
-   Only opacity animates, and the pill is a sibling of the video rather than an
-   ancestor, so this cannot disturb the hardware video plane on old webOS (see
-   the video-plane notes above). */
+/* Next-episode countdown, bottom right, above the OSD. */
 #skip-pill {
     position: fixed;
     right: 2.5rem;
     bottom: 9.5rem;
     z-index: 45;
     padding: 1rem 1.75rem;
-    background: rgba(18,20,28,0.94);
-    border: 2px solid rgba(255,255,255,0.28);
+    background: rgba(229,0,30,0.92);
+    border: 2px solid var(--accent);
     border-radius: 999px;
     color: #fff;
-    font-family: inherit;
     font-size: 1.1875rem;
     font-weight: 700;
-    letter-spacing: 0.01em;
-    cursor: pointer;
     white-space: nowrap;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.55);
-    opacity: 0;
-    pointer-events: none;
-    -webkit-transition: opacity 0.2s ease; transition: opacity 0.2s ease;
+    display: none;
 }
-/* The pill is the default action while it is up, so it carries the accent —
-   there is no focus ring to move onto it, OK simply goes there. */
-#skip-pill.pill-visible {
-    opacity: 1;
-    pointer-events: auto;
-    border-color: var(--accent);
-    background: rgba(229,0,30,0.92);
-}
+#skip-pill.pill-visible { display: block; }

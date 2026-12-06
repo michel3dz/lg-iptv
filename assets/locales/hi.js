@@ -205,6 +205,7 @@ I18n.add('hi', {
     "player.err_dolby": "यह चैनल Dolby ऑडियो इस्तेमाल करता है — दूसरा प्लेयर आज़माने के लिए लाल बटन दबाएँ, या HD संस्करण इस्तेमाल करें।",
     "player.err_try_red": "दूसरा प्लेयर आज़माने के लिए लाल बटन दबाएँ।",
     "player.cant_play": "यह चैनल नहीं चल सकता",
+    "player.vod_cant_play": "यह वीडियो चलाया नहीं जा सका",
     "player.press_ok_sound": "आवाज़ के लिए OK दबाएँ",
     "player.reconnecting": "फिर से कनेक्ट हो रहा है",
     "player.engine": "प्लेयर: {name}",
