@@ -1,0 +1,18 @@
+# LG IPTV remote setup relay: the page the TV's QR code opens, plus the tiny
+# API the TV and the phone use to swap one config. Fits the Workers Free plan
+# (no card): ~80 requests per setup against 100k a day.
+name = "lg-iptv-remote"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+workers_dev = true
+preview_urls = false
+
+# One Durable Object per session code: strongly consistent (the TV sees the
+# phone's save on its next poll, unlike KV), and it deletes itself by alarm.
+[[durable_objects.bindings]]
+name = "SESSIONS"
+class_name = "Session"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Session"]

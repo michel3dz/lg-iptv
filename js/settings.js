@@ -992,7 +992,7 @@
     }());
 
     /* ── Remote QR setup — always-visible right panel ──────────────────────── */
-    var REMOTE_BASE_URL   = 'https://lgiptv-remote.vercel.app';
+    var REMOTE_BASE_URL   = 'https://lg-iptv-remote.y5mvjmnzy9.workers.dev';
     var REMOTE_POLL_MS     = 3000;        // gap between cfg polls
     var REMOTE_POLL_MAX_MS = 4 * 60 * 1000; // stop polling after 4 min idle
     var _remoteToken      = null;
@@ -1129,9 +1129,12 @@
     function applyRemoteConfig(cfg, usedToken) {
         /* Credentials are no longer needed in the store — wipe them now. */
         deleteRemoteSession(usedToken);
-        /* Phone sends back the profile id it edited — find or create */
-        var profile = (cfg.profile_id && profiles.find(function (p) { return p.id === cfg.profile_id; }))
-            || profiles.find(function (p) { return p.id === selectedId; });
+        /* Phone sends back the profile id it edited — find or create. An id
+           the TV doesn't know is a profile made with "+ New" on the phone: add
+           it rather than overwriting whichever profile is selected here. */
+        var profile = cfg.profile_id
+            ? profiles.find(function (p) { return p.id === cfg.profile_id; })
+            : profiles.find(function (p) { return p.id === selectedId; });
         if (!profile) {
             profile = { id: makeId(), name: 'Remote Profile', type: 'xtream', username: '', password: '', server_urls: [], playlist_url: '', epg_url: '', epg_match: 'tvg-id' };
             profiles.push(profile);

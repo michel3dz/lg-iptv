@@ -1,0 +1,12 @@
+{
+  "name": "lg-iptv-remote",
+  "private": true,
+  "description": "Free phone-setup relay for the LG IPTV app (Cloudflare Worker + Durable Object)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.171.0"
+  }
+}

@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0f1115">
+<title>LG IPTV · Remote setup</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --panel-2: #1e222b; --line: #2a2f3a;
+    --text: #e8eaef; --muted: #8b93a3; --accent: #4f8cff; --accent-2: #3a74e0;
+    --ok: #3ecf8e; --err: #ff6b6b; --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+  [hidden] { display: none !important; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 120px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+  header h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  header p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .code { font: 600 13px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .12em;
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); white-space: nowrap; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 14px; }
+  section > h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 12px 0 6px; }
+  label:first-of-type { margin-top: 0; }
+  input, select { width: 100%; font: inherit; color: var(--text); background: var(--panel-2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; min-height: 46px; outline: none; }
+  input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79,140,255,.18); }
+  input::placeholder { color: #5d6575; }
+  button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel-2); color: var(--text); padding: 10px 14px; min-height: 44px; }
+  button:active { transform: translateY(1px); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row + .row { margin-top: 8px; }
+  .row input { flex: 1; min-width: 0; }
+  .icon-btn { width: 46px; min-width: 46px; padding: 0; font-size: 20px; line-height: 1; color: var(--muted); }
+  .link-btn { background: none; border: none; color: var(--accent); padding: 8px 0; min-height: 0; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border-radius: 999px; padding: 8px 14px; min-height: 38px; font-size: 15px; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip small { opacity: .75; margin-left: 6px; font-size: 12px; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  .seg button { border: none; background: none; min-height: 40px; border-radius: 8px; color: var(--muted); font-weight: 600; }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .hint { color: var(--muted); font-size: 13px; margin: 6px 0 0; }
+  .notice { background: rgba(255,196,0,.08); border: 1px solid rgba(255,196,0,.3); color: #f3d27a;
+    border-radius: 10px; padding: 12px; font-size: 14px; margin-bottom: 14px; }
+  details { border-top: 1px solid var(--line); }
+  details:first-of-type { border-top: none; }
+  summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 12px 0; font-weight: 600; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: "›"; color: var(--muted); font-size: 22px; transition: transform .15s; }
+  details[open] summary::after { transform: rotate(90deg); }
+  summary .count { color: var(--muted); font-weight: 400; font-size: 13px; margin-left: auto; margin-right: 10px; }
+  .cat-tools { display: flex; gap: 8px; margin-bottom: 8px; }
+  .cat-tools input { flex: 1; min-height: 40px; padding: 8px 10px; }
+  .cat-tools button { min-height: 40px; padding: 6px 10px; font-size: 14px; white-space: nowrap; }
+  .cats { max-height: 360px; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 12px; }
+  .cat { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+  .cat:first-child { border-top: none; }
+  .cat span { overflow-wrap: anywhere; }
+  .cat.off span { color: var(--muted); text-decoration: line-through; }
+  .switch { position: relative; flex: 0 0 auto; width: 44px; height: 26px; }
+  .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; min-height: 0; cursor: pointer; }
+  .switch i { position: absolute; inset: 0; background: #3a404d; border-radius: 999px; transition: background .15s; pointer-events: none; }
+  .switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .switch input:checked + i { background: var(--ok); }
+  .switch input:checked + i::after { transform: translateX(18px); }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, var(--bg) 70%, rgba(15,17,21,0)); }
+  .bar > div { max-width: 560px; margin: 0 auto; }
+  .primary { width: 100%; background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; min-height: 52px; font-size: 17px; }
+  .primary:disabled { opacity: .6; }
+  .err { color: var(--err); font-size: 14px; margin: 0 0 10px; text-align: center; }
+  .center { text-align: center; padding: 56px 12px; }
+  .center h2 { margin: 16px 0 6px; font-size: 22px; }
+  .center p { color: var(--muted); margin: 0 auto; max-width: 380px; }
+  .badge { width: 64px; height: 64px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 30px; font-weight: 700; }
+  .badge.ok { background: rgba(62,207,142,.15); color: var(--ok); }
+  .badge.bad { background: rgba(255,107,107,.15); color: var(--err); }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>LG IPTV</h1>
+      <p data-i18n="subtitle"></p>
+    </div>
+    <div class="code" id="code" hidden></div>
+  </header>
+
+  <div id="screen-loading" class="center"><span class="spinner"></span></div>
+
+  <div id="screen-badcode" class="center" hidden>
+    <span class="badge bad">!</span>
+    <h2 data-i18n="badcode_title"></h2>
+    <p data-i18n="badcode_text"></p>
+  </div>
+
+  <div id="screen-done" class="center" hidden>
+    <span class="badge ok">✓</span>
+    <h2 data-i18n="done_title"></h2>
+    <p data-i18n="done_text"></p>
+  </div>
+
+  <form id="screen-form" hidden novalidate>
+    <div class="notice" id="no-ctx" hidden data-i18n="no_ctx"></div>
+
+    <section id="profiles-box">
+      <h2 data-i18n="profile"></h2>
+      <div class="chips" id="profiles"></div>
+    </section>
+
+    <section>
+      <h2 data-i18n="source"></h2>
+      <div class="seg" role="tablist">
+        <button type="button" data-type="xtream">Xtream</button>
+        <button type="button" data-type="m3u">M3U</button>
+      </div>
+
+      <div id="fields-xtream">
+        <label for="x-name" style="margin-top:16px" data-i18n="name"></label>
+        <input id="x-name" autocomplete="off" autocapitalize="off">
+        <label data-i18n="servers"></label>
+        <div id="urls"></div>
+        <button type="button" class="link-btn" id="add-url" data-i18n="add_url"></button>
+        <label for="x-user" data-i18n="user"></label>
+        <input id="x-user" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <label for="x-pass" data-i18n="pass"></label>
+        <div class="row">
+          <input id="x-pass" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+          <button type="button" class="icon-btn" id="toggle-pass" aria-label="Show">👁</button>
+        </div>
+      </div>
+
+      <div id="fields-m3u" hidden>
+        <label for="m-name" style="margin-top:16px" data-i18n="name"></label>
+        <input id="m-name" autocomplete="off">
+        <label for="m-url" data-i18n="playlist"></label>
+        <input id="m-url" type="url" inputmode="url" placeholder="http://example.com/playlist.m3u8" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+    </section>
+
+    <section>
+      <h2>EPG</h2>
+      <label for="epg-url" data-i18n="epg_url"></label>
+      <input id="epg-url" type="url" inputmode="url" placeholder="http://example.com/epg.xml" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <label for="epg-match" data-i18n="epg_match"></label>
+      <select id="epg-match">
+        <option value="tvg-id">tvg-id / epg_channel_id</option>
+        <option value="name" data-i18n="epg_by_name"></option>
+      </select>
+    </section>
+
+    <section id="cats-box" hidden>
+      <h2 data-i18n="categories"></h2>
+      <p class="hint" style="margin:-4px 0 4px" data-i18n="cats_hint"></p>
+      <div id="cat-groups"></div>
+    </section>
+  </form>
+</main>
+
+<div class="bar" id="bar" hidden>
+  <div>
+    <p class="err" id="err" hidden></p>
+    <button type="button" class="primary" id="save" data-i18n="save"></button>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ── Strings ─────────────────────────────────────────────────────────── */
+  var STR = {
+    en: {
+      subtitle: 'Remote setup', badcode_title: 'Invalid link',
+      badcode_text: 'Open this page by scanning the QR code in Settings on your TV.',
+      done_title: 'Sent to your TV', done_text: 'The TV applies it in a few seconds. You can close this page.',
+      no_ctx: 'The TV hasn’t sent its settings for this code (it may have expired). You can still fill in a profile below — or tap “New Code” on the TV and scan again.',
+      profile: 'Profile', new_profile: '+ New', active: 'active', source: 'Source', name: 'Name',
+      servers: 'Server URLs', add_url: '+ Add another URL', user: 'Username', pass: 'Password',
+      playlist: 'Playlist URL', epg_url: 'EPG URL (optional)', epg_match: 'Match channels by',
+      epg_by_name: 'Channel name', categories: 'Categories', cats_hint: 'Switch off the ones you want hidden on the TV.',
+      live: 'Live TV', movies: 'Movies', series: 'Series', filter: 'Filter…', all_on: 'Show all', all_off: 'Hide all',
+      hidden_1: '1 hidden', hidden_n: '{n} hidden', save: 'Save to TV', saving: 'Sending…',
+      need_url: 'Add at least one server URL.', need_user: 'Enter the username.', need_pass: 'Enter the password.',
+      need_playlist: 'Enter the playlist URL.', bad_url: 'This doesn’t look like a web address: {u}',
+      failed: 'Couldn’t send it ({msg}). Check your connection and try again.',
+      expired: 'This code has expired. Tap “New Code” on the TV and scan again.',
+      default_name: 'Remote Profile', m3u_name: 'M3U Playlist', unnamed: 'Unnamed'
+    },
+    pt: {
+      subtitle: 'Configuração pelo celular', badcode_title: 'Link inválido',
+      badcode_text: 'Abra esta página lendo o QR code nas Configurações da TV.',
+      done_title: 'Enviado para a TV', done_text: 'A TV aplica em alguns segundos. Pode fechar esta página.',
+      no_ctx: 'A TV não enviou as configurações para este código (talvez tenha expirado). Você ainda pode preencher um perfil abaixo — ou toque em “Novo código” na TV e leia de novo.',
+      profile: 'Perfil', new_profile: '+ Novo', active: 'ativo', source: 'Fonte', name: 'Nome',
+      servers: 'URLs do servidor', add_url: '+ Adicionar outra URL', user: 'Usuário', pass: 'Senha',
+      playlist: 'URL da playlist', epg_url: 'URL do EPG (opcional)', epg_match: 'Associar canais por',
+      epg_by_name: 'Nome do canal', categories: 'Categorias', cats_hint: 'Desligue as que você quer esconder na TV.',
+      live: 'TV ao vivo', movies: 'Filmes', series: 'Séries', filter: 'Filtrar…', all_on: 'Mostrar todas', all_off: 'Ocultar todas',
+      hidden_1: '1 oculta', hidden_n: '{n} ocultas', save: 'Salvar na TV', saving: 'Enviando…',
+      need_url: 'Adicione pelo menos uma URL de servidor.', need_user: 'Informe o usuário.', need_pass: 'Informe a senha.',
+      need_playlist: 'Informe a URL da playlist.', bad_url: 'Isto não parece um endereço web: {u}',
+      failed: 'Não foi possível enviar ({msg}). Verifique a conexão e tente de novo.',
+      expired: 'Este código expirou. Toque em “Novo código” na TV e leia de novo.',
+      default_name: 'Perfil remoto', m3u_name: 'Playlist M3U', unnamed: 'Sem nome'
+    },
+    es: {
+      subtitle: 'Configuración desde el móvil', badcode_title: 'Enlace no válido',
+      badcode_text: 'Abre esta página escaneando el código QR en Ajustes de la TV.',
+      done_title: 'Enviado a la TV', done_text: 'La TV lo aplica en unos segundos. Puedes cerrar esta página.',
+      no_ctx: 'La TV no ha enviado sus ajustes para este código (puede que haya caducado). Igualmente puedes rellenar un perfil abajo — o pulsa “Nuevo código” en la TV y escanea de nuevo.',
+      profile: 'Perfil', new_profile: '+ Nuevo', active: 'activo', source: 'Fuente', name: 'Nombre',
+      servers: 'URLs del servidor', add_url: '+ Añadir otra URL', user: 'Usuario', pass: 'Contraseña',
+      playlist: 'URL de la lista', epg_url: 'URL de la EPG (opcional)', epg_match: 'Asociar canales por',
+      epg_by_name: 'Nombre del canal', categories: 'Categorías', cats_hint: 'Desactiva las que quieras ocultar en la TV.',
+      live: 'TV en directo', movies: 'Películas', series: 'Series', filter: 'Filtrar…', all_on: 'Mostrar todas', all_off: 'Ocultar todas',
+      hidden_1: '1 oculta', hidden_n: '{n} ocultas', save: 'Guardar en la TV', saving: 'Enviando…',
+      need_url: 'Añade al menos una URL de servidor.', need_user: 'Introduce el usuario.', need_pass: 'Introduce la contraseña.',
+      need_playlist: 'Introduce la URL de la lista.', bad_url: 'Esto no parece una dirección web: {u}',
+      failed: 'No se pudo enviar ({msg}). Comprueba la conexión e inténtalo de nuevo.',
+      expired: 'Este código ha caducado. Pulsa “Nuevo código” en la TV y escanea de nuevo.',
+      default_name: 'Perfil remoto', m3u_name: 'Lista M3U', unnamed: 'Sin nombre'
+    }
+  };
+  var lang = 'en';
+  (navigator.languages || [navigator.language || 'en']).some(function (l) {
+    var k = String(l).slice(0, 2).toLowerCase();
+    if (STR[k]) { lang = k; return true; }
+    return false;
+  });
+  function t(key, vars) {
+    var s = STR[lang][key] || STR.en[key] || key;
+    if (vars) Object.keys(vars).forEach(function (k) { s = s.replace('{' + k + '}', vars[k]); });
+    return s;
+  }
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : lang;
+  document.querySelectorAll('[data-i18n]').forEach(function (el) { el.textContent = t(el.getAttribute('data-i18n')); });
+
+  /* ── Helpers ─────────────────────────────────────────────────────────── */
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function show(id) {
+    ['screen-loading', 'screen-badcode', 'screen-done', 'screen-form'].forEach(function (s) { $(s).hidden = s !== id; });
+    $('bar').hidden = id !== 'screen-form';
+  }
+  function makeId() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function looksLikeUrl(u) { return /^https?:\/\/[^\s/]+/i.test(u); }
+  function showErr(msg) { $('err').textContent = msg; $('err').hidden = false; }
+  function hideErr() { $('err').hidden = true; }
+
+  /* ── State ───────────────────────────────────────────────────────────── */
+  var code = (new URLSearchParams(location.search).get('s') || '').toUpperCase();
+  var profiles = [];          // copies of the TV's profiles, edited in place
+  var selectedId = null;
+  var activeId = null;        // the TV's active profile, for the "active" tag
+  var isNew = {};             // ids created on this page
+  var type = 'xtream';
+
+  /* ── Profiles ────────────────────────────────────────────────────────── */
+  function blankProfile() {
+    return { id: makeId(), name: '', type: 'xtream', server_urls: [], username: '', password: '',
+             playlist_url: '', epg_url: '', epg_match: 'tvg-id' };
+  }
+
+  function renderProfiles() {
+    var box = $('profiles');
+    box.textContent = '';
+    profiles.forEach(function (p) {
+      var b = el('button', 'chip' + (p.id === selectedId ? ' on' : ''), p.name || t('unnamed'));
+      b.type = 'button';
+      if (p.id === activeId) b.appendChild(el('small', null, t('active')));
+      b.addEventListener('click', function () { selectProfile(p.id); });
+      box.appendChild(b);
+    });
+    var add = el('button', 'chip', t('new_profile'));
+    add.type = 'button';
+    add.addEventListener('click', function () {
+      var p = blankProfile();
+      isNew[p.id] = true;
+      profiles.push(p);
+      selectProfile(p.id);
+      $('x-name').focus();
+    });
+    box.appendChild(add);
+  }
+
+  function current() {
+    for (var i = 0; i < profiles.length; i++) if (profiles[i].id === selectedId) return profiles[i];
+    return null;
+  }
+
+  /* Keep unsaved edits when hopping between profiles. */
+  function readForm(p) {
+    if (!p) return;
+    p.type = type;
+    if (type === 'm3u') {
+      p.name = $('m-name').value.trim();
+      p.playlist_url = $('m-url').value.trim();
+    } else {
+      p.name = $('x-name').value.trim();
+      p.server_urls = urls();
+      p.username = $('x-user').value.trim();
+      p.password = $('x-pass').value;
+    }
+    p.epg_url = $('epg-url').value.trim();
+    p.epg_match = $('epg-match').value;
+  }
+
+  function fillForm(p) {
+    setType(p.type === 'm3u' ? 'm3u' : 'xtream');
+    $('x-name').value = p.type === 'm3u' ? '' : (p.name || '');
+    $('m-name').value = p.type === 'm3u' ? (p.name || '') : '';
+    $('x-user').value = p.username || '';
+    $('x-pass').value = p.password || '';
+    $('m-url').value = p.playlist_url || '';
+    $('epg-url').value = p.epg_url || '';
+    $('epg-match').value = p.epg_match === 'name' ? 'name' : 'tvg-id';
+    $('urls').textContent = '';
+    (p.server_urls && p.server_urls.length ? p.server_urls : ['']).forEach(addUrl);
+  }
+
+  function selectProfile(id) {
+    readForm(current());
+    selectedId = id;
+    fillForm(current());
+    renderProfiles();
+    hideErr();
+  }
+
+  /* ── Source type ─────────────────────────────────────────────────────── */
+  function setType(next) {
+    type = next;
+    document.querySelectorAll('.seg button').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-type') === next);
+      b.setAttribute('aria-selected', b.getAttribute('data-type') === next ? 'true' : 'false');
+    });
+    $('fields-xtream').hidden = next !== 'xtream';
+    $('fields-m3u').hidden = next !== 'm3u';
+  }
+  document.querySelectorAll('.seg button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var next = b.getAttribute('data-type');
+      if (next === type) return;
+      // Carry the name across so switching type doesn't lose it.
+      var name = (type === 'm3u' ? $('m-name') : $('x-name')).value;
+      setType(next);
+      (next === 'm3u' ? $('m-name') : $('x-name')).value = name;
+      hideErr();
+    });
+  });
+
+  /* ── Server URLs ─────────────────────────────────────────────────────── */
+  function addUrl(value) {
+    var row = el('div', 'row');
+    var input = el('input');
+    input.type = 'url';
+    input.inputMode = 'url';
+    input.placeholder = 'http://myhost.tv:8080';
+    input.autocomplete = 'off';
+    input.setAttribute('autocapitalize', 'off');
+    input.spellcheck = false;
+    input.value = value || '';
+    var del = el('button', 'icon-btn', '×');
+    del.type = 'button';
+    del.setAttribute('aria-label', 'Remove');
+    del.addEventListener('click', function () {
+      if ($('urls').children.length > 1) row.remove();
+      else input.value = '';
+    });
+    row.appendChild(input);
+    row.appendChild(del);
+    $('urls').appendChild(row);
+    return input;
+  }
+  function urls() {
+    return Array.prototype.map.call($('urls').querySelectorAll('input'), function (i) { return i.value.trim(); })
+      .filter(Boolean);
+  }
+  $('add-url').addEventListener('click', function () { addUrl('').focus(); });
+
+  $('toggle-pass').addEventListener('click', function () {
+    var p = $('x-pass');
+    p.type = p.type === 'password' ? 'text' : 'password';
+  });
+
+  /* ── Categories ──────────────────────────────────────────────────────── */
+  var groups = [];   // { key, list: [{id, input}] }
+
+  function buildGroup(key, title, cats, hidden) {
+    if (!Array.isArray(cats) || !cats.length) return;
+    var hiddenSet = {};
+    (hidden || []).forEach(function (id) { hiddenSet[String(id)] = true; });
+
+    var det = el('details');
+    var sum = el('summary', null, title);
+    var count = el('span', 'count');
+    sum.appendChild(count);
+    det.appendChild(sum);
+
+    var tools = el('div', 'cat-tools');
+    var filter = el('input');
+    filter.type = 'search';
+    filter.placeholder = t('filter');
+    var onBtn = el('button', null, t('all_on'));
+    var offBtn = el('button', null, t('all_off'));
+    onBtn.type = offBtn.type = 'button';
+    tools.appendChild(filter);
+    tools.appendChild(onBtn);
+    tools.appendChild(offBtn);
+    det.appendChild(tools);
+
+    var list = el('div', 'cats');
+    var group = { key: key, list: [] };
+
+    function refresh() {
+      var n = group.list.filter(function (c) { return !c.input.checked; }).length;
+      count.textContent = n === 1 ? t('hidden_1') : n ? t('hidden_n', { n: n }) : String(group.list.length);
+    }
+
+    cats.forEach(function (c) {
+      var id = String(c.id);
+      var row = el('label', 'cat');
+      var name = el('span', null, c.name || id);
+      var sw = el('span', 'switch');
+      var input = el('input');
+      input.type = 'checkbox';
+      input.checked = !hiddenSet[id];
+      sw.appendChild(input);
+      sw.appendChild(el('i'));
+      row.appendChild(name);
+      row.appendChild(sw);
+      row.classList.toggle('off', !input.checked);
+      input.addEventListener('change', function () { row.classList.toggle('off', !input.checked); refresh(); });
+      list.appendChild(row);
+      group.list.push({ id: id, input: input, row: row, name: (c.name || id).toLowerCase() });
+    });
+
+    function setVisible(v) {
+      group.list.forEach(function (c) {
+        if (c.row.hidden) return;              // only what the filter shows
+        c.input.checked = v;
+        c.row.classList.toggle('off', !v);
+      });
+      refresh();
+    }
+    onBtn.addEventListener('click', function () { setVisible(true); });
+    offBtn.addEventListener('click', function () { setVisible(false); });
+    filter.addEventListener('input', function () {
+      var q = filter.value.trim().toLowerCase();
+      group.list.forEach(function (c) { c.row.hidden = q && c.name.indexOf(q) === -1; });
+    });
+
+    det.appendChild(list);
+    $('cat-groups').appendChild(det);
+    groups.push(group);
+    refresh();
+    $('cats-box').hidden = false;
+  }
+
+  function hiddenOf(key) {
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].key === key) {
+        return groups[i].list.filter(function (c) { return !c.input.checked; }).map(function (c) { return c.id; });
+      }
+    }
+    return null;   // no list from the TV: leave the TV's setting alone
+  }
+
+  /* ── Load ────────────────────────────────────────────────────────────── */
+  function start(ctx) {
+    ctx = ctx || {};
+    profiles = Array.isArray(ctx.profiles) ? ctx.profiles.filter(function (p) { return p && p.id; }) : [];
+    activeId = ctx.active_profile_id || null;
+    if (!profiles.length) {
+      var p = blankProfile();
+      isNew[p.id] = true;
+      profiles.push(p);
+    }
+    var startId = activeId && profiles.some(function (p) { return p.id === activeId; }) ? activeId : profiles[0].id;
+    selectedId = startId;
+    fillForm(current());
+    renderProfiles();
+
+    buildGroup('hidden_live', t('live'), ctx.cats_live, ctx.hidden_live);
+    buildGroup('hidden_vod_m', t('movies'), ctx.cats_vod_m, ctx.hidden_vod_m);
+    buildGroup('hidden_vod_s', t('series'), ctx.cats_vod_s, ctx.hidden_vod_s);
+    show('screen-form');
+  }
+
+  /* ── Save ────────────────────────────────────────────────────────────── */
+  function validate(p) {
+    if (p.type === 'm3u') {
+      if (!p.playlist_url) return t('need_playlist');
+      if (!looksLikeUrl(p.playlist_url)) return t('bad_url', { u: p.playlist_url });
+    } else {
+      if (!p.server_urls.length) return t('need_url');
+      for (var i = 0; i < p.server_urls.length; i++) {
+        if (!looksLikeUrl(p.server_urls[i])) return t('bad_url', { u: p.server_urls[i] });
+      }
+      if (!p.username) return t('need_user');
+      if (!p.password) return t('need_pass');
+    }
+    if (p.epg_url && !looksLikeUrl(p.epg_url)) return t('bad_url', { u: p.epg_url });
+    return null;
+  }
+
+  $('save').addEventListener('click', function () {
+    hideErr();
+    var p = current();
+    readForm(p);
+    var problem = validate(p);
+    if (problem) { showErr(problem); return; }
+
+    var m3u = p.type === 'm3u';
+    var body = {
+      profile_id:   p.id,
+      profile_type: m3u ? 'm3u' : 'xtream',
+      name:         p.name || (m3u ? t('m3u_name') : t('default_name')),
+      server_urls:  m3u ? [] : p.server_urls,
+      username:     m3u ? '' : p.username,
+      password:     m3u ? '' : p.password,
+      playlist_url: m3u ? p.playlist_url : '',
+      epg_url:      p.epg_url,
+      epg_match:    p.epg_match
+    };
+    ['hidden_live', 'hidden_vod_m', 'hidden_vod_s'].forEach(function (k) {
+      var h = hiddenOf(k);
+      if (h) body[k] = h;
+    });
+
+    var btn = $('save');
+    btn.disabled = true;
+    btn.textContent = t('saving');
+    fetch('/api/session?s=' + encodeURIComponent(code) + '&t=cfg', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      show('screen-done');
+    }).catch(function (e) {
+      btn.disabled = false;
+      btn.textContent = t('save');
+      showErr(t('failed', { msg: e && e.message ? e.message : 'network' }));
+    });
+  });
+
+  /* ── Boot ────────────────────────────────────────────────────────────── */
+  if (!/^[A-Z0-9]{6,12}$/.test(code)) {
+    show('screen-badcode');
+    return;
+  }
+  $('code').textContent = code;
+  $('code').hidden = false;
+  fetch('/api/session?s=' + encodeURIComponent(code) + '&t=ctx')
+    .then(function (r) {
+      if (r.status === 404) return null;
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .then(function (ctx) {
+      if (!ctx) $('no-ctx').hidden = false;
+      start(ctx);
+    })
+    .catch(function () {
+      $('no-ctx').hidden = false;
+      start(null);
+    });
+}());
+</script>
+</body>
+</html>

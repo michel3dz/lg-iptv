@@ -94,6 +94,16 @@ https://raw.githubusercontent.com/michel3dz/lg-iptv/main/webosbrew/index.json
 3. Optionally set an XMLTV EPG URL.
 4. Press **Save & Connect**. Channels load automatically.
 
+### From your phone
+
+Typing long URLs with the TV remote is slow. In **Settings**, scan the QR code
+with your phone, fill in the profile (and switch off categories you don't want),
+then tap **Save to TV**. The TV applies it within a few seconds.
+
+The QR page is a small relay this fork runs on Cloudflare's free plan
+([`remote/`](remote/)). The relay forgets each session as soon as the TV
+receives it, and always within 10 minutes.
+
 ---
 
 ## Development

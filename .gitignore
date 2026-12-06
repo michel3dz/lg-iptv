@@ -11,3 +11,6 @@ output/
 .venv/
 .claude/
 /build/
+
+# Cloudflare Worker local state (remote/)
+.wrangler/
