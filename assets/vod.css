@@ -730,3 +730,7 @@ html.plat-legacy #vod-detail-backdrop {
 body.vod-detail-open #vod-app,
 body.vod-detail-open #vod-search-overlay,
 body.vod-detail-open #vod-category { visibility: hidden; }
+
+/* The detail view scrolls with the D-pad (nav.js scrollIntoBox); its
+   scrollbar was the thin strip at the right edge of the screen. */
+#vod-detail::-webkit-scrollbar { width: 0; height: 0; }

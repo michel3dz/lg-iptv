@@ -260,6 +260,20 @@ function paintRailFocus() {
     rails[railIndex].scrollIntoView({ block: 'nearest' });
 }
 
+/* Scroll `box` so `el` is fully on screen. scrollIntoView({ block: ... })
+   is Chrome 61+: Chromium 38 (webOS 3) reads the object as `true` and the
+   focused episode ended up cut off at the bottom edge, or below it, so the
+   ring looked stuck. `bias` is where the item should sit when it has to
+   move (0 = top, 0.5 = middle). */
+function scrollIntoBox(box, el, bias) {
+    if (!box || !el) return;
+    var b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+    var pad = Math.max(24, b.height * 0.08);
+    if (r.top >= b.top + pad && r.bottom <= b.bottom - pad) return;     // already visible
+    var target = box.scrollTop + (r.top - b.top) - (b.height - r.height) * (bias == null ? 0.4 : bias);
+    box.scrollTop = Math.max(0, target);
+}
+
 function detailItems() {
     var arr = [];
     var playBtn = document.getElementById('vod-play-btn');
@@ -275,8 +289,13 @@ function paintDetailFocus() {
     var items = detailItems();
     if (!items.length) return;
     detailFocus = Math.max(0, Math.min(items.length - 1, detailFocus));
-    items[detailFocus].classList.add('tv-focus-visible');
-    items[detailFocus].scrollIntoView({ block: 'nearest' });
+    var el = items[detailFocus];
+    el.classList.add('tv-focus-visible');
+    /* The buttons and season tabs sit under the title and plot: back on
+       them, show the top of the page; episodes stay near the middle. */
+    if (el.classList.contains('vod-ep-row')) scrollIntoBox(elDetail, el, 0.4);
+    else if (el.classList.contains('vod-season-tab')) scrollIntoBox(elDetail, el, 0.3);
+    else elDetail.scrollTop = 0;
 }
 
 function searchCards() { return Array.prototype.slice.call(elSearchGrid.querySelectorAll('.vod-card')); }

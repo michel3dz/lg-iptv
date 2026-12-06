@@ -128,6 +128,7 @@ to{background-position:-200% 0}}
 html.plat-legacy #vod-detail{background:#08090d}
 html.plat-legacy #vod-detail-backdrop{-webkit-filter:none;filter:none;-webkit-transform:none;transform:none;opacity:0.22}
 body.vod-detail-open #vod-app, body.vod-detail-open #vod-search-overlay, body.vod-detail-open #vod-category{visibility:hidden}
+#vod-detail::-webkit-scrollbar{width:0;height:0}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-nav-chev{margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) #vod-search-bar{margin-right:auto;margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-grid{margin-right:auto;margin-left:auto}
