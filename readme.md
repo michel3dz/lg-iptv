@@ -1,10 +1,17 @@
 # LG-IPTV — webOS 3 fix
 
-A fast, lightweight IPTV player for LG webOS TVs, with fixes for **webOS 3.x**
-(tested on the **LG 49UJ6565**, webOS 3.5).
+A fast, lightweight IPTV player for LG webOS TVs, with fixes for **webOS 3.x**.
 
-> 🇧🇷 Player IPTV para TVs LG webOS, com correções para **webOS 3.x** (testado
-> na **LG 49UJ6565**). Suporta Xtream Codes e M3U.
+> ✅ **Working 100% on the LG 49UJ6565 (webOS 3.5) with Xtream Codes:** every
+> feature (Live TV and EPG, catch-up, multiview, movies, series, search,
+> favourites, subtitles, phone setup by QR code, in-app updates) confirmed by
+> the maintainer on the real TV, as of v1.0.43. M3U playlists haven't been
+> tested on this TV yet.
+
+> 🇧🇷 Player IPTV para TVs LG webOS, com correções para **webOS 3.x**.
+> **Funcionando 100% na LG 49UJ6565 (webOS 3.5) com Xtream Codes**: todas as
+> funções testadas na TV real (v1.0.43). Também suporta M3U (ainda não testado
+> nessa TV).
 
 - [What this fork fixes](#what-this-fork-fixes)
 - [Features](#features)
@@ -28,6 +35,11 @@ its tab strip, so no profile can be created. This fork fixes that and more.
 | Home hid the Catch-up and Settings tiles | The tile column no longer shrinks to 0 px |
 | Icons rendered as empty boxes (no emoji font) | All icons are inline SVG |
 | Catch-up showed an empty bar behind its message | Hidden elements now stay hidden |
+| The TV restarted the app in VOD and in search (out of memory) | Posters load only near the screen; the search index is built one category at a time |
+| Arrows, play icons and check marks showed as boxes | Drawn as SVG instead of font symbols |
+| Phone setup by QR code failed ("Network request failed") | The relay is reached through a certificate the TV trusts |
+| Series: keys seemed ignored, episodes couldn't be selected or played | Simpler remote navigation and one repaint per key press |
+| Play took a few seconds to open the player | The player opens at once and finds subtitles itself |
 
 It is also much lighter:
 
