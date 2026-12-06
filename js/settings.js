@@ -1020,11 +1020,38 @@
     }());
 
     /* ── Remote QR setup — always-visible right panel ──────────────────────── */
-    var REMOTE_BASE_URL   = 'https://lg-iptv-remote.y5mvjmnzy9.workers.dev';
+    var REMOTE_BASE_URL   = 'https://lg-iptv-remote.vercel.app';
     var REMOTE_POLL_MS     = 3000;        // gap between cfg polls
     var REMOTE_POLL_MAX_MS = 4 * 60 * 1000; // stop polling after 4 min idle
     var _remoteToken      = null;
     var _remotePollTimer  = null;
+
+    /* webOS 3/4 trust stores predate ISRG Root X1, so they refuse the Worker's
+       own certificate (Let's Encrypt, workers.dev) and the fetch polyfill only
+       says "Network request failed". REMOTE_BASE_URL is a Vercel proxy in front
+       of the same Worker (remote/vercel/): *.vercel.app chains to GlobalSign
+       Root CA, which those TVs trust. If it can't be reached, the TV tries the
+       Worker directly, over HTTPS and then plain HTTP, and keeps whichever
+       answered for the rest of the page. All three share the same sessions. */
+    var REMOTE_FALLBACK_URLS = [
+        'https://lg-iptv-remote.y5mvjmnzy9.workers.dev',
+        'http://lg-iptv-remote.y5mvjmnzy9.workers.dev'
+    ];
+    var _remoteApiBase = REMOTE_BASE_URL;
+    function remoteFetch(path, opts) {
+        var bases = [_remoteApiBase].concat([REMOTE_BASE_URL].concat(REMOTE_FALLBACK_URLS)
+            .filter(function (b) { return b !== _remoteApiBase; }));
+        function attempt(i) {
+            return fetch(bases[i] + path, opts).then(function (r) {
+                _remoteApiBase = bases[i];
+                return r;
+            }, function (err) {
+                if (i + 1 >= bases.length) throw err;
+                return attempt(i + 1);
+            });
+        }
+        return attempt(0);
+    }
 
     function _genToken() {
         var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -1101,7 +1128,7 @@
 
         /* Push context — capture token so closure is stable across restarts */
         var token = _remoteToken;
-        fetch(REMOTE_BASE_URL + '/api/session?s=' + token + '&t=ctx', {
+        remoteFetch('/api/session?s=' + token + '&t=ctx', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(ctx)
@@ -1127,7 +1154,7 @@
                 setStatus('remote-qr-status', I18n.t('remote.expired'), '');
                 return;
             }
-            fetch(REMOTE_BASE_URL + '/api/session?s=' + _remoteToken + '&t=cfg')
+            remoteFetch('/api/session?s=' + _remoteToken + '&t=cfg')
                 .then(function (r) {
                     if (r.status === 404) return null;
                     if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1151,7 +1178,7 @@
     /* Wipe both relay keys from the store as soon as we're done with them. */
     function deleteRemoteSession(token) {
         if (!token) return;
-        fetch(REMOTE_BASE_URL + '/api/session?s=' + token, { method: 'DELETE' }).catch(function () {});
+        remoteFetch('/api/session?s=' + token, { method: 'DELETE' }).catch(function () {});
     }
 
     function applyRemoteConfig(cfg, usedToken) {

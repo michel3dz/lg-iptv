@@ -102,7 +102,10 @@ then tap **Save to TV**. The TV applies it within a few seconds.
 
 The QR page is a small relay this fork runs on Cloudflare's free plan
 ([`remote/`](remote/)). The relay forgets each session as soon as the TV
-receives it, and always within 10 minutes.
+receives it, and always within 10 minutes. The TV reaches it through
+`lg-iptv-remote.vercel.app` ([`remote/vercel/`](remote/vercel/)), a plain proxy:
+older TVs don't trust the certificate of Cloudflare's `workers.dev` address,
+but do trust Vercel's.
 
 ### Language
 
