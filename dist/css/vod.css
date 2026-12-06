@@ -129,6 +129,9 @@ html.plat-legacy #vod-detail{background:#08090d}
 html.plat-legacy #vod-detail-backdrop{-webkit-filter:none;filter:none;-webkit-transform:none;transform:none;opacity:0.22}
 body.vod-detail-open #vod-app, body.vod-detail-open #vod-search-overlay, body.vod-detail-open #vod-category{visibility:hidden}
 #vod-detail::-webkit-scrollbar{width:0;height:0}
+html.plat-legacy #vod-detail-backdrop, html.plat-legacy #vod-detail-scrim{display:none}
+html.plat-legacy #vod-detail .vod-ep-row, html.plat-legacy #vod-detail .vod-season-tab, html.plat-legacy #vod-detail .vod-btn{-webkit-transition:none;transition:none}
+html.plat-legacy #vod-detail .tv-focus-visible{box-shadow:0 0 0 3px rgba(59,130,246,0.75)}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-nav-chev{margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) #vod-search-bar{margin-right:auto;margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-grid{margin-right:auto;margin-left:auto}

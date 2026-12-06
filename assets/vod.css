@@ -734,3 +734,18 @@ body.vod-detail-open #vod-category { visibility: hidden; }
 /* The detail view is scrolled by detail.js; its scrollbar was the thin
    strip at the right edge of the screen. */
 #vod-detail::-webkit-scrollbar { width: 0; height: 0; }
+
+/* webOS 5 and older paint in software. Measured on the series detail: each
+   key repainted the screen ~7 times (0.15 s transitions, a blurred focus
+   shadow, and position:fixed layers inside the scrolling overlay, which
+   force a full repaint on every scroll step). On the TV that was a second
+   or more per key press, and keys seemed to be ignored. */
+html.plat-legacy #vod-detail-backdrop,
+html.plat-legacy #vod-detail-scrim { display: none; }
+html.plat-legacy #vod-detail .vod-ep-row,
+html.plat-legacy #vod-detail .vod-season-tab,
+html.plat-legacy #vod-detail .vod-btn {
+    -webkit-transition: none;
+    transition: none;
+}
+html.plat-legacy #vod-detail .tv-focus-visible { box-shadow: 0 0 0 3px rgba(59,130,246,0.75); }
