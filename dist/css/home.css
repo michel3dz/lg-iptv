@@ -34,4 +34,6 @@ html.no-flex-gap .home-tile-small-text > * + *{margin-top:0.25rem}
 .home-tile-small.tile-settings{background:#1b1b20;background:var(--bg3)}
 .home-tile-small.tile-settings:hover, .home-tile-small.tile-settings.tv-focus-visible{border-color:#c9990a;border-color:var(--gold-dim);background:#242428;background:var(--bg4)}
 .home-tile-small.tile-settings.tv-focus-visible{box-shadow:0 0 0 4px #c9990a;box-shadow:0 0 0 4px var(--gold-dim)}
-.home-tile-col{-webkit-flex-shrink:0;flex-shrink:0}
+.home-tile-main{width:auto;-webkit-flex:0 1 30rem;flex:0 1 30rem;min-width:0}
+.home-tile-col{-webkit-flex:0 1 20rem;flex:0 1 20rem;min-width:0}
+.home-tile-small{width:100%}

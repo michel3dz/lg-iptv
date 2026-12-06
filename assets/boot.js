@@ -190,7 +190,15 @@
     }
 
     function apply(v) {
-        if (docEl && docEl.style) docEl.style.fontSize = (BASE * clean(v)) + 'px';
+        v = clean(v);
+        if (docEl && docEl.style) docEl.style.fontSize = (BASE * v) + 'px';
+        /* html.ui-large lets a stylesheet relayout the few spots that run out of
+           room at 140% and above (Live TV's Now/Next blocks), without changing
+           the default 125% design. */
+        if (docEl) {
+            var cls = (' ' + docEl.className + ' ').replace(' ui-large ', ' ');
+            docEl.className = (cls + (v >= 1.4 ? 'ui-large' : '')).replace(/^\s+|\s+$/g, '');
+        }
     }
 
     function set(v) {

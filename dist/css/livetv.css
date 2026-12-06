@@ -172,4 +172,7 @@ html.no-flex-gap .assign-row > * + *{margin-left:0.875rem}
 #chnum-digits:empty{display:none}
 #chnum-name{margin-top:0.5rem;max-width:20rem;font-size:1.0625rem;font-weight:600;color:rgba(255,255,255,0.7);text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #chnum-name:empty{display:none}
+html.ui-large #epg-panel{-webkit-flex-wrap:wrap;flex-wrap:wrap;-webkit-align-content:flex-start;align-content:flex-start}
+html.ui-large #epg-now-block, html.ui-large #epg-next-block{-webkit-flex:1 1 100%;flex:1 1 100%;-webkit-flex-wrap:wrap;flex-wrap:wrap}
+html.ui-large #epg-panel .epg-content{-webkit-flex:1 1 8rem;flex:1 1 8rem}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .section-chevron{margin-left:auto}

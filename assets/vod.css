@@ -226,7 +226,7 @@ body {
 
 .vod-rail { margin-bottom: 2.125rem; }
 .vod-rail-title {
-    margin: 0 0 1rem 2.5rem;
+    margin: 0 0 0.375rem 2.5rem;
     font-size: 1.6875rem;
     font-weight: 700;
     letter-spacing: -0.01em;
@@ -237,10 +237,14 @@ body {
     display: flex;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.625rem 2.5rem 1.125rem;     /* room for focus scale + shadow */
-    /* Reserve the row height so a recycled (emptied) rail keeps its size and the
-       page doesn't jump when cards are removed/re-added on scroll. */
-    min-height: calc(var(--vod-card-h) + 3.75rem);
+    /* Room for the focused card: scale(1.07) on a ~21.8rem card grows ~0.76rem
+       each way, plus the 4px ring. With only 0.625rem on top, overflow-y:hidden
+       clipped the ring flat and the card touched the rail title. The title's
+       margin shrank by the same amount, so the resting gap is unchanged. */
+    padding: 1.25rem 2.5rem 1.125rem;
+    /* Reserve the row height (poster + label + padding) so a recycled
+       (emptied) rail keeps its size and the page doesn't jump on scroll. */
+    min-height: calc(var(--vod-card-h) + 4.5rem);
     scrollbar-width: none;
     -webkit-overflow-scrolling: touch;
 }

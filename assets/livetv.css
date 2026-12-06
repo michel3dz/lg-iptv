@@ -474,3 +474,12 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #chnum-name:empty { display: none; }
+
+/* At 140%+ interface sizes the PiP leaves the info column ~220px wide, and
+   the Now / Next blocks side by side squeezed their text to 0px on Chromium 38
+   (no min-width:auto). There, stack them and let the badge sit above the text.
+   html.ui-large is set by assets/boot.js; the default 125% layout is untouched. */
+html.ui-large #epg-panel { flex-wrap: wrap; align-content: flex-start; }
+html.ui-large #epg-now-block,
+html.ui-large #epg-next-block { flex: 1 1 100%; flex-wrap: wrap; }
+html.ui-large #epg-panel .epg-content { flex: 1 1 8rem; }

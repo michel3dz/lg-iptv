@@ -153,7 +153,12 @@
     box-shadow: 0 0 0 4px var(--gold-dim);
 }
 
-/* Chromium 38 (webOS 3.x) has no `min-width: auto` on flex items: next to the
-   two flex-shrink:0 main tiles the small-tile column shrank to 0px wide and
-   Catch-up / Settings disappeared from the home screen. */
-.home-tile-col { flex-shrink: 0; }
+/* The three columns are 30 + 30 + 20rem wide, which only fits 1920px up to
+   the 125% interface size: at 155% (or on a 1280px viewport) the row ran off
+   both sides of the screen. Let every column shrink in proportion instead.
+   Chromium 38 (webOS 3.x) has no `min-width: auto`, so with the main tiles
+   fixed and the column free to shrink, the column used to collapse to 0px and
+   Catch-up / Settings vanished; shrinking all three together avoids both. */
+.home-tile-main { width: auto; flex: 0 1 30rem; min-width: 0; }
+.home-tile-col  { flex: 0 1 20rem; min-width: 0; }
+.home-tile-small { width: 100%; }
