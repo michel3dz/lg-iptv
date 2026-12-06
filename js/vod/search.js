@@ -17,7 +17,7 @@
 var SEARCH_LIMIT = 40, SEARCH_MIN = 2;
 var searchTimer = null, searchReqId = 0;
 var searchWorker = null, searchReady = false, searchUseWorker = false;
-var searchIndex = null;        // main-thread fallback index
+var searchIndex = null;        // main-thread fallback (VodSearchIndex)
 
 function openSearch() {
     prevZone = zone;
@@ -39,10 +39,28 @@ function closeSearch() {
     paintRailFocus();
 }
 
+function searchUrls() {
+    return {
+        movieCats:  apiUrl('action=get_vod_categories'),
+        seriesCats: apiUrl('action=get_series_categories'),
+        movies:     apiUrl('action=get_vod_streams'),
+        series:     apiUrl('action=get_series')
+    };
+}
+
+/* While the index is still being built, re-run the open query now and then so
+   results from newly indexed categories show up without typing again. */
+var searchRefreshAt = 0;
+function onSearchProgress() {
+    var now = Date.now();
+    if (elSearch.hidden || now - searchRefreshAt < 1500) return;
+    searchRefreshAt = now;
+    if (elSearchIn.value.trim().length >= SEARCH_MIN) runSearch();
+}
+
 function initSearchEngine() {
     if (searchWorker || searchIndex) return;     // already initialised
-    var movieUrl  = apiUrl('action=get_vod_streams');
-    var seriesUrl = apiUrl('action=get_series');
+    var urls = searchUrls();
     try {
         if (typeof Worker === 'undefined') throw new Error('no worker');
         searchWorker = new Worker('../dist/js/vod-search-worker.js');
@@ -50,51 +68,31 @@ function initSearchEngine() {
         searchWorker.onmessage = function (ev) {
             var d = ev.data || {};
             if (d.cmd === 'ready') { searchReady = true; if (!elSearch.hidden) runSearch(); }
+            else if (d.cmd === 'progress') onSearchProgress();
             else if (d.cmd === 'results') {
                 if (d.reqId !== searchReqId) return;   // a newer query superseded this
                 renderSearchResults(d.items, d.q, d.ready);
             }
         };
-        searchWorker.onerror = function () { searchWorker = null; searchUseWorker = false; initFallbackSearch(movieUrl, seriesUrl); };
-        searchWorker.postMessage({ cmd: 'load', movieUrl: movieUrl, seriesUrl: seriesUrl });
+        searchWorker.onerror = function () { searchWorker = null; searchUseWorker = false; initFallbackSearch(urls); };
+        searchWorker.postMessage({ cmd: 'load', urls: urls });
     } catch (e) {
-        initFallbackSearch(movieUrl, seriesUrl);
+        initFallbackSearch(urls);
     }
 }
 
-function buildIndexInto(idx, arr, type) {
-    if (!Array.isArray(arr)) return;
-    for (var i = 0; i < arr.length; i++) {
-        var m = arr[i], id = type === 'series' ? m.series_id : m.stream_id;
-        if (id === undefined || id === null) continue;
-        var nm = m.name || m.title || '';
-        /* `ext` is the movie's file type — part of its stream URL. Without it
-           a result played as ".mp4" whatever the file really was. Kept in
-           step with addAll in vod-search-worker.js. */
-        idx.push({ id: id, type: type, name: nm, lc: nm.toLowerCase(),
-                   icon: m.stream_icon || m.cover || m.cover_big || m.icon || '',
-                   ext: m.container_extension || '' });
-    }
-}
-function initFallbackSearch(movieUrl, seriesUrl) {
-    if (searchIndex) return;
-    searchIndex = [];
-    var pending = 2;
-    function done() { pending--; if (pending === 0) { searchReady = true; if (!elSearch.hidden) runSearch(); } }
-    fetchJSON(movieUrl).then(function (d) { buildIndexInto(searchIndex, d, 'movie'); done(); }).catch(done);
-    fetchJSON(seriesUrl).then(function (d) { buildIndexInto(searchIndex, d, 'series'); done(); }).catch(done);
+/* Same index on the main thread (vod-search-worker.js is also loaded as a
+   plain script by vod.html), for TVs where Workers are unusable. */
+function initFallbackSearch(urls) {
+    if (searchIndex || typeof VodSearchIndex !== 'function') return;
+    searchIndex = VodSearchIndex(function (msg) {
+        if (msg.cmd === 'ready') { searchReady = true; if (!elSearch.hidden) runSearch(); }
+        else if (msg.cmd === 'progress') onSearchProgress();
+    });
+    searchIndex.load(urls);
 }
 function mainThreadSearch(q) {
-    q = q.toLowerCase();
-    var out = [];
-    for (var i = 0; i < searchIndex.length && out.length < SEARCH_LIMIT; i++) {
-        var it = searchIndex[i];
-        if (it.lc.indexOf(q) === -1) continue;
-        if (it.type === 'series') out.push({ series_id: it.id, name: it.name, cover: it.icon, __type: 'series' });
-        else                      out.push({ stream_id: it.id, name: it.name, stream_icon: it.icon,
-                                             container_extension: it.ext, __type: 'movie' });
-    }
-    return out;
+    return searchIndex.search(q, SEARCH_LIMIT);
 }
 
 function runSearch() {
