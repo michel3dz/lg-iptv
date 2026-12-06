@@ -418,8 +418,9 @@ window.Subs = (function () {
        returns the MOVIE:
 
          • a Range header caps what we ask for at 128 KB
-         • the response is rejected before its body is read unless the
+         • the request is aborted as soon as its headers arrive unless the
            content-type looks textual and the length is subtitle-sized
+         • candidates go one at a time, never in parallel
 
        Then the body itself must actually look like SRT or WebVTT. A panel's
        404 page is text/html of a plausible size and would otherwise sail
@@ -458,59 +459,89 @@ window.Subs = (function () {
     var _probeLog = [];
     function probeLog() { return _probeLog.slice(); }
 
+    /* One candidate, over a bare XHR so the decision is made on the HEADERS.
+       This used to go through Net.request, and on webOS 3 (no native fetch)
+       that is the XHR shim in polyfills.js, which only resolves on `onload` —
+       after the WHOLE body has arrived. The content-type and size checks below
+       therefore ran after the download, not before it: a panel that ignores
+       both the extension and the Range header sent the full episode for each
+       of the five candidates at once, for as long as the timeout allowed. In a
+       Chromium 38 test against such a server each candidate pulled 210 MB in
+       under three seconds and the page ran out of memory; on the TV it starved
+       the stream that was trying to start, which played as constant stutter.
+       Now the request is aborted the moment the headers say it is not a
+       subtitle, and again if the body grows past PROBE_MAX regardless. */
     function probeOne(url) {
         var name = String(url).replace(/^.*\//, '').replace(/\?.*$/, '');
-        return Net.request(url, {
-            timeout: PROBE_TIMEOUT,
-            headers: { 'Range': 'bytes=0-131071' }
-        }).then(function (res) {
-            var type = '', len = 0, partial = false;
+        return new Promise(function (resolve) {
+            var xhr = null, done = false, tid = null;
+            function finish(found, note) {
+                if (done) return;
+                done = true;
+                clearTimeout(tid);
+                _probeLog.push(name + ': ' + note);
+                try { if (xhr && xhr.readyState !== 4) xhr.abort(); } catch (e) {}
+                resolve(found ? url : null);
+            }
+            /* Headers are judged once, at HEADERS_RECEIVED. Returns false when
+               the request has already been dropped. */
+            function headersOk() {
+                var status = xhr.status, type = '', len = 0;
+                try {
+                    type = xhr.getResponseHeader('content-type') || '';
+                    len  = parseInt(xhr.getResponseHeader('content-length') || '0', 10) || 0;
+                } catch (e) {}
+                if (status < 200 || status >= 300) { finish(false, 'HTTP ' + status); return false; }
+                /* Only unambiguous media is refused outright. `octet-stream` is
+                   NOT unambiguous — it is what most servers label a .srt with,
+                   since SRT has no registered MIME type — so refusing it here
+                   threw away real subtitle files before looksLikeSubtitle()
+                   could identify them. Size is what stops a movie. */
+                if (/video|audio|image/i.test(type)) { finish(false, 'is ' + type); return false; }
+                /* A 206 means the Range was honoured, so at most 128KB is coming
+                   regardless of the file's size. Without one, insist on a
+                   declared length small enough to be a subtitle. */
+                if (status !== 206 && (len === 0 || len > PROBE_MAX)) {
+                    finish(false, len ? 'too big (' + Math.round(len / 1024) + 'KB)'
+                                      : 'no size given and range ignored');
+                    return false;
+                }
+                return true;
+            }
+            tid = setTimeout(function () { finish(false, 'timed out'); }, PROBE_TIMEOUT);
             try {
-                type = (res.headers && res.headers.get('content-type')) || '';
-                len  = parseInt((res.headers && res.headers.get('content-length')) || '0', 10) || 0;
-                partial = (res.status === 206);
-            } catch (e) {}
-
-            /* Only unambiguous media is refused outright. `octet-stream` is NOT
-               unambiguous — it is what most servers label a .srt with, since SRT
-               has no registered MIME type — so refusing it here threw away real
-               subtitle files before looksLikeSubtitle() could identify them, and
-               reported "none next to the stream" for providers that had them.
-               Size, below, is what actually stops a movie being downloaded. */
-            if (/video|audio|image/i.test(type)) {
-                _probeLog.push(name + ': is ' + type);
-                return null;
+                xhr = new XMLHttpRequest();
+                xhr.open('GET', url, true);
+                try { xhr.setRequestHeader('Range', 'bytes=0-131071'); } catch (e) {}
+                var judged = false;
+                xhr.onreadystatechange = function () {
+                    if (done || xhr.readyState < 2) return;
+                    if (!judged) { judged = true; if (!headersOk()) return; }
+                    if (xhr.readyState !== 4) return;
+                    if (looksLikeSubtitle(xhr.responseText)) finish(true, 'subtitle found');
+                    else finish(false, 'not subtitle text');
+                };
+                xhr.onprogress = function (e) {
+                    if (!done && e && e.loaded > PROBE_MAX) finish(false, 'too big, stopped reading');
+                };
+                xhr.onerror = function () { finish(false, 'request failed'); };
+                xhr.send(null);
+            } catch (e) {
+                finish(false, (e && e.message) || 'request failed');
             }
-
-            /* A 206 means the Range was honoured, so at most 128KB is arriving
-               regardless of how large the file is. Without one, insist on a
-               declared length that is small enough to be a subtitle. */
-            if (!partial && (len === 0 || len > PROBE_MAX)) {
-                _probeLog.push(name + ': ' + (len
-                    ? 'too big (' + Math.round(len / 1024) + 'KB)'
-                    : 'no size given and range ignored'));
-                return null;
-            }
-            return res.text();
-        }).then(function (text) {
-            if (text === null || text === undefined) return null;
-            if (looksLikeSubtitle(text)) { _probeLog.push(name + ': subtitle found'); return url; }
-            _probeLog.push(name + ': not subtitle text');
-            return null;
-        })['catch'](function (err) {
-            _probeLog.push(name + ': ' + ((err && err.message) || 'request failed'));
-            return null;
         });
     }
 
+    /* One request at a time. Each candidate is a connection to the same server
+       that is streaming the video, and IPTV accounts are often limited to one
+       or two — five at once could get the stream itself cut off. */
     function probeAll(urls) {
-        var pending = [];
-        for (var i = 0; i < urls.length; i++) pending.push(probeOne(urls[i]));
-        return Promise.all(pending).then(function (res) {
-            var out = [];
-            for (var j = 0; j < res.length; j++) if (res[j]) out.push(res[j]);
-            return out;
-        });
+        var out = [];
+        return urls.reduce(function (chain, u) {
+            return chain.then(function () {
+                return probeOne(u).then(function (hit) { if (hit) out.push(hit); });
+            });
+        }, Promise.resolve()).then(function () { return out; });
     }
 
     /* `streamUrl` is the playback URL — the extension is swapped on a copy.
