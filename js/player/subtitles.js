@@ -174,6 +174,17 @@ window.PlayerSubs = (function () {
             _probe = 'sidecar: skipped, Subs unavailable';
             return;
         }
+        /* Xtream stream paths (…/series/user/pass/123.mkv) route by the ID and
+           ignore the extension, so "123.srt" is the episode itself, never a
+           subtitle file. Probing them only opened extra connections on an
+           account that is often limited to one, while the real stream was
+           trying to start. M3U playlists from Xtream panels use the same paths,
+           so this goes by the URL shape, not by the profile type. */
+        if (/\/(?:movie|series|live|timeshift)\/[^\/?#]+\/[^\/?#]+\/|\/timeshift\.php(?:\?|$)/i.test(_url)) {
+            _probe = 'sidecar: skipped, Xtream stream urls have no sidecar files';
+            if (!_source) _source = 'provider has none';
+            return;
+        }
 
         _probe = 'sidecar: looking…';
         Subs.probeSidecars(_url).then(function (found) {
