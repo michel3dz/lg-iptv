@@ -1,13 +1,13 @@
 {
   "id": "com.sharktie.iptv",
   "title": "IPTV Player",
-  "version": "1.0.47",
+  "version": "1.0.48",
   "appDescription": "Free and efficient IPTV app for LG TVs",
   "iconUri": "https://raw.githubusercontent.com/michel3dz/lg-iptv/main/icon.png",
   "sourceUrl": "https://github.com/michel3dz/lg-iptv",
   "rootRequired": false,
-  "ipkUrl": "https://github.com/michel3dz/lg-iptv/releases/download/v1.0.47/com.sharktie.iptv_1.0.47_all.ipk",
+  "ipkUrl": "https://github.com/michel3dz/lg-iptv/releases/download/v1.0.48/com.sharktie.iptv_1.0.48_all.ipk",
   "ipkHash": {
-    "sha256": "685d3c32145c8742c442792c2ec4d1f00fc5ab327ccafdedd16bd9d12634b63e"
+    "sha256": "5955c7d2b38956662f803072beb62b17f58b137c9c5988c23444199e39fb9d41"
   }
 }
