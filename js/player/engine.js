@@ -428,6 +428,7 @@ class IPTVPlayer {
         }
         this._lastUrl = key;
         this._urls    = urls;   // original list, for replay (tryLowestQuality)
+        this._carryPos = 0;     // see _keepPosition
         const gen = ++this._gen;
         this._tok++;
         this._manual = false;
@@ -531,6 +532,7 @@ class IPTVPlayer {
     // 5s of recovering falls through to the normal tier advance.
     _next(gen, reason) {
         if (gen !== this._gen) return;
+        this._keepPosition();
         this._clearWatchdog();
         this._stopStallWatch();
         if (reason) this._diag.push(reason);
@@ -565,6 +567,7 @@ class IPTVPlayer {
     // RED: manually switch to the next engine and stay there.
     cycleEngine() {
         if (!this._lastUrl || !this._attempts || this._attempts.length < 2) return;
+        this._keepPosition();
         this._manual = true;
         this._stallFallback = -1;   // the user is choosing engines now
         const gen = ++this._gen;
@@ -583,6 +586,19 @@ class IPTVPlayer {
         this._resetVideo();
         this.video.style.display = "block";
         this._runAttempt(gen);
+    }
+
+    /* VOD and catch-up: remember where the picture was, so the attempt that
+       replaces this one (RED, or a reconnect after a drop) continues from
+       there instead of from 0 — RED used to restart the episode. Only taken
+       from an attempt that was actually playing; one that never started keeps
+       the position it inherited, so RED → engine that fails → RED still comes
+       back to the right place. Live channels are left alone: they rejoin at
+       the live edge. Must run before anything resets the <video>. */
+    _keepPosition() {
+        if (String(this._contentKey || "").indexOf("ch:") === 0) return;
+        const v = this.video, pos = v.currentTime || 0;
+        if (this._playingSince && pos > 1 && isFinite(v.duration)) this._carryPos = pos;
     }
 
     // Stall watchdog — fires only if NOTHING loads (no data, no error). Auto only.
@@ -663,6 +679,7 @@ class IPTVPlayer {
         this._hideMsg();
         this._playingSince = Date.now();
         this._stallFallback = -1;
+        this._carryPos = 0;
         const a = this._attempts && this._attempts[this._attemptIdx];
         if (a) _rememberEngine(this._contentKey, a.kind);
         this._startStallWatch(this._gen, this._tok);
@@ -765,8 +782,14 @@ class IPTVPlayer {
         const self = this;
         const onMeta    = function () { if (self._alive(gen, tok) && self.video.videoWidth) self._res = self.video.videoWidth + "×" + self.video.videoHeight; };
         const onError   = function () { if (self._alive(gen, tok)) self._next(gen, "Native: " + _mediaErrText(self.video.error)); };
+        const onCarry   = function () {
+            const p = self._carryPos, d = self.video.duration;
+            if (!self._alive(gen, tok) || !(p > 0) || !isFinite(d) || p >= d - 5) return;
+            try { self.video.currentTime = p; } catch (_) {}
+        };
         this._watchStart(gen, tok);
         this._once("loadedmetadata", onMeta);
+        this._once("loadedmetadata", onCarry);
         this._once("error",          onError);
         this.video.src = url;
         this.video.load();
@@ -797,6 +820,7 @@ class IPTVPlayer {
             : { maxBufferLength: 24, maxMaxBufferLength: 60 };
         this.hls = new Hls({
             enableWorker: false, debug: false,
+            startPosition: this._carryPos > 0 ? this._carryPos : -1,
             maxBufferLength: buf.maxBufferLength, maxMaxBufferLength: buf.maxMaxBufferLength,
             manifestLoadingTimeOut: 8000, manifestLoadingMaxRetry: 1,
             levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3
