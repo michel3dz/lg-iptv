@@ -123,3 +123,11 @@ html.no-flex-gap #osd-controls > * + *{margin-left:1.25rem}
 .osd-ctrl-play.tv-focus-visible{background:#e5001e!important;background:var(--accent)!important;box-shadow:0 0 0 4px rgba(229,0,30,0.55)!important}
 #skip-pill{position:fixed;right:2.5rem;bottom:9.5rem;z-index:45;padding:1rem 1.75rem;background:rgba(18,20,28,0.94);border:2px solid rgba(255,255,255,0.28);border-radius:999px;color:#fff;font-family:inherit;font-size:1.1875rem;font-weight:700;letter-spacing:0.01em;cursor:pointer;white-space:nowrap;box-shadow:0 12px 40px rgba(0,0,0,0.55);opacity:0;pointer-events:none;-webkit-transition:opacity 0.2s ease;transition:opacity 0.2s ease}
 #skip-pill.pill-visible{opacity:1;pointer-events:auto;border-color:#e5001e;border-color:var(--accent);background:rgba(229,0,30,0.92)}
+html.plat-legacy #osd, html.plat-legacy #osd-seek-track, html.plat-legacy #osd-seek-thumb, html.plat-legacy .osd-btn, html.plat-legacy .subs-opt, html.plat-legacy #skip-pill, html.plat-legacy #player-note{-webkit-transition:none;transition:none}
+html.plat-legacy .osd-btn{-webkit-backdrop-filter:none;backdrop-filter:none}
+html.plat-legacy .osd-btn:hover, html.plat-legacy .osd-btn.tv-focus-visible{-webkit-transform:none;transform:none}
+html.plat-legacy .osd-btn.tv-focus-visible{box-shadow:none;border-color:#fff}
+html.plat-legacy .osd-ctrl-play.tv-focus-visible{box-shadow:none!important;border-color:#fff!important}
+html.plat-legacy #osd-seek-thumb{box-shadow:none}
+html.plat-legacy #subs-menu{box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.plat-legacy #skip-pill{box-shadow:none}

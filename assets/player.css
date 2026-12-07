@@ -648,3 +648,47 @@ body.livetv-fs #fs-osd { font-size: 1.25rem; }
     border-color: var(--accent);
     background: rgba(229,0,30,0.92);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   VOD player on webOS 5 and older (html.plat-legacy, stamped by boot.js)
+   ══════════════════════════════════════════════════════════════════════════
+   Same treatment the series detail got in 1.0.42. On these sets the video
+   is a hardware plane under the page, and every fade, blur or soft shadow in
+   the OSD turned one key press into several large repaints over it — which
+   reads as keys being ignored and as the picture hitching. Here the OSD and
+   the subtitle menu appear at once, focus is a solid ring that doesn't
+   grow, and nothing is blurred. Newer webOS keeps the look above. */
+html.plat-legacy #osd,
+html.plat-legacy #osd-seek-track,
+html.plat-legacy #osd-seek-thumb,
+html.plat-legacy .osd-btn,
+html.plat-legacy .subs-opt,
+html.plat-legacy #skip-pill,
+html.plat-legacy #player-note {
+    -webkit-transition: none;
+    transition: none;
+}
+html.plat-legacy .osd-btn {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html.plat-legacy .osd-btn:hover,
+html.plat-legacy .osd-btn.tv-focus-visible {
+    -webkit-transform: none;
+    transform: none;
+}
+html.plat-legacy .osd-btn.tv-focus-visible {
+    box-shadow: none;
+    border-color: #fff;
+}
+html.plat-legacy .osd-ctrl-play.tv-focus-visible {
+    box-shadow: none !important;
+    border-color: #fff !important;
+}
+html.plat-legacy #osd-seek-thumb { box-shadow: none; }
+html.plat-legacy #subs-menu {
+    box-shadow: none;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+html.plat-legacy #skip-pill { box-shadow: none; }
