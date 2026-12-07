@@ -150,3 +150,5 @@ html.no-flex-gap #remote-qr-inner > * + *{margin-top:0.75rem}
 #profiles-list{min-height:0}
 .field-group{-webkit-flex:0 0 auto;flex:0 0 auto}
 .field-row > .field-group{-webkit-flex:1;flex:1}
+html.plat-legacy .ambient-glow{display:none}
+html.plat-legacy #settings-modal{box-shadow:0 0 0 1px rgba(255,255,255,0.06)}

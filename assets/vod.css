@@ -749,3 +749,15 @@ html.plat-legacy #vod-detail .vod-btn {
     transition: none;
 }
 html.plat-legacy #vod-detail .tv-focus-visible { box-shadow: 0 0 0 3px rgba(59,130,246,0.75); }
+
+/* webOS 5 and older: blurred shadows are redrawn around every poster the
+   focus touches (198 → 54 ms paint for 12 presses on the rails). Solid rings
+   read the same from the sofa. */
+html.plat-legacy .tv-focus-visible { box-shadow: 0 0 0 3px rgba(59,130,246,0.75); }
+html.plat-legacy .vod-card.tv-focus-visible,
+html.plat-legacy .vod-nav-item.tv-focus-visible,
+html.plat-legacy #vod-search-input.tv-focus-visible,
+html.plat-legacy .vod-card-poster,
+html.plat-legacy #vod-sidebar.expanded,
+html.plat-legacy #vod-detail-poster { box-shadow: none; }
+html.plat-legacy .vod-card.tv-focus-visible .vod-card-poster { box-shadow: 0 0 0 4px #3b82f6; }

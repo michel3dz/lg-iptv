@@ -120,3 +120,24 @@ body {
 html[lang="hi"] *:not(svg):not(path) {
     font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Lohit Devanagari', 'LG Display', sans-serif !important;
 }
+
+/* webOS 5 and older paint in software, under a hardware video plane. Every
+   0.15–0.2 s fade, colour change or scale is drawn frame by frame, and the
+   whole screen is repainted for each frame. Measured in Chromium 38 (webOS 3),
+   12 D-pad presses: home 208 paints / 136 ms → 9 / 19 ms, VOD rails 527 /
+   1408 ms → 20 / 198 ms, settings 93 / 317 ms → 9 / 63 ms. On the TV that was
+   the lag and the smeared focus after each key. Focus now changes at once.
+   Every keyframe in the app ends on the element's normal style, so nothing
+   is left hidden; the loading spinner keeps turning (it is small). */
+html.plat-legacy *,
+html.plat-legacy *::before,
+html.plat-legacy *::after {
+    -webkit-transition: none !important;
+    transition: none !important;
+    -webkit-animation: none !important;
+    animation: none !important;
+}
+html.plat-legacy .vod-spinner {
+    -webkit-animation: vodSpin 0.8s linear infinite !important;
+    animation: vodSpin 0.8s linear infinite !important;
+}

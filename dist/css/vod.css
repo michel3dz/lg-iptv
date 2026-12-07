@@ -132,6 +132,9 @@ body.vod-detail-open #vod-app, body.vod-detail-open #vod-search-overlay, body.vo
 html.plat-legacy #vod-detail-backdrop, html.plat-legacy #vod-detail-scrim{display:none}
 html.plat-legacy #vod-detail .vod-ep-row, html.plat-legacy #vod-detail .vod-season-tab, html.plat-legacy #vod-detail .vod-btn{-webkit-transition:none;transition:none}
 html.plat-legacy #vod-detail .tv-focus-visible{box-shadow:0 0 0 3px rgba(59,130,246,0.75)}
+html.plat-legacy .tv-focus-visible{box-shadow:0 0 0 3px rgba(59,130,246,0.75)}
+html.plat-legacy .vod-card.tv-focus-visible, html.plat-legacy .vod-nav-item.tv-focus-visible, html.plat-legacy #vod-search-input.tv-focus-visible, html.plat-legacy .vod-card-poster, html.plat-legacy #vod-sidebar.expanded, html.plat-legacy #vod-detail-poster{box-shadow:none}
+html.plat-legacy .vod-card.tv-focus-visible .vod-card-poster{box-shadow:0 0 0 4px #3b82f6}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-nav-chev{margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) #vod-search-bar{margin-right:auto;margin-left:auto}
 html.no-flex-gap:not(#_nfg1):not(#_nfg2) .vod-grid{margin-right:auto;margin-left:auto}

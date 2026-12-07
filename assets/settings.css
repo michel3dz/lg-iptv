@@ -889,3 +889,9 @@
    Size by content there; keep the equal split only inside a row. */
 .field-group { flex: 0 0 auto; }
 .field-row > .field-group { flex: 1; }
+
+/* webOS 5 and older: two 120px-blurred glows behind the modal and an 80px
+   soft shadow around it, repainted under every key press (317 → 11 ms with
+   the transitions gone too). */
+html.plat-legacy .ambient-glow { display: none; }
+html.plat-legacy #settings-modal { box-shadow: 0 0 0 1px rgba(255,255,255,0.06); }
