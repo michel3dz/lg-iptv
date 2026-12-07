@@ -59,7 +59,11 @@ window.Episodes = (function () {
     var _video = null;
     var _onPlay = null;          // caller-supplied: start this playlist entry
 
-    function introMap() { return Store.get(INTRO_KEY, {}) || {}; }
+    /* Read once: introVisible() runs on every timeupdate, and parsing this
+       out of localStorage four times a second was wasted work. The writers
+       below change this same object before saving it, so it stays current. */
+    var _introMap = null;
+    function introMap() { return _introMap || (_introMap = Store.get(INTRO_KEY, {}) || {}); }
 
     function seriesKey() {
         if (!_meta || _meta.type !== 'episode') return '';

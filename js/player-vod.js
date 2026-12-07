@@ -198,15 +198,17 @@
         return pillEl;
     }
 
+    /* Called on every timeupdate, so it writes to the DOM only when the text
+       or visibility actually changes. */
     function showPill(text, action) {
         var el = pill();
-        el.textContent = text;
-        el.className = 'pill-visible';
+        if (el.textContent !== text) el.textContent = text;
+        if (el.className !== 'pill-visible') el.className = 'pill-visible';
         pillAction = action;
     }
 
     function hidePill() {
-        if (pillEl) pillEl.className = '';
+        if (pillEl && pillEl.className) pillEl.className = '';
         pillAction = null;
     }
 
@@ -305,6 +307,7 @@
     function showOsd() {
         if (!osd) return;
         osd.classList.remove('osd-hidden');
+        updateProgress();
         clearTimeout(osdTimer);
         osdTimer = setTimeout(hideOsd, 4000);
     }
@@ -918,8 +921,18 @@
         for (var i = 0; i < nodes.length; i++) {
             if (nodes[i].classList) nodes[i].classList.toggle('tv-focus-visible', i === subsIdx);
         }
-        if (subsIdx >= 0 && nodes[subsIdx] && nodes[subsIdx].scrollIntoView) {
-            nodes[subsIdx].scrollIntoView({ block: 'nearest' });
+        /* Scrolled by hand: scrollIntoView({ block }) needs Chrome 61, and on
+           webOS 3 the options object reads as `true`, which yanks the row to
+           the top of the menu on every press (the same bug that lost the
+           focused episode off screen in 1.0.40). #subs-menu is the scrolling
+           box and the rows' offsetParent. */
+        var el = subsIdx >= 0 ? nodes[subsIdx] : null;
+        if (el && subsMenu) {
+            if (el.offsetTop < subsMenu.scrollTop) {
+                subsMenu.scrollTop = el.offsetTop;
+            } else if (el.offsetTop + el.offsetHeight > subsMenu.scrollTop + subsMenu.clientHeight) {
+                subsMenu.scrollTop = el.offsetTop + el.offsetHeight - subsMenu.clientHeight;
+            }
         }
     }
 
@@ -1042,7 +1055,10 @@
     var curEl = document.getElementById('osd-time-cur');
     var durEl = document.getElementById('osd-time-dur');
 
+    /* Only while the OSD is on screen: redrawing a hidden bar four times a
+       second was paint work on the TV for nothing. showOsd() catches it up. */
     function updateProgress() {
+        if (!osdVisible()) return;
         var d = video.duration;
         if (!isFinite(d) || d <= 0) return;
         var pct = (video.currentTime / d) * 100;
