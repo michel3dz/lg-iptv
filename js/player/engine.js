@@ -15,11 +15,13 @@
  * Auto-advance happens ONLY on a real `error` or a genuine no-data stall.
  * "Playing" = success; a stream that is actually running is never second-
  * guessed (an earlier decoded-frame heuristic falsely failed HDR playback). If
- * a stream plays but is black, the user cycles engines manually with RED.
+ * the engine tried first fails and another one plays, the one that played
+ * becomes the setting in Settings → Player (see _onPlaying), so the next
+ * stream starts there. There is no manual engine switch in the player.
  * The one exception is a LIVE channel whose picture stops moving altogether
  * after it was playing — see "Live freeze recovery" below.
  *
- * Remote: RED = cycle engine, GREEN = diagnostics, YELLOW = lowest quality.
+ * Remote: GREEN = diagnostics, YELLOW = lowest quality.
  */
 
 /* ── Live freeze recovery ─────────────────────────────────────────────────────
@@ -81,8 +83,11 @@ class IPTVPlayer {
          video     the element to drive (defaults to the page's #player)
          wrap      where overlays are appended (defaults to #pip-wrap)
          msgEl     where status/error text goes (defaults to #player-msg)
-         keys      false to skip the global RED/GREEN/YELLOW bindings, so four
-                   tiles don't all react to one button press
+         keys      false to skip the global GREEN/YELLOW bindings, so four
+                   tiles don't all react to one button press. Also marks a
+                   secondary player, which never changes Settings → Player
+                   (a tile failing for want of a free decoder says nothing
+                   about which engine suits this TV)
          lightBuffer  smaller HLS buffers — four streams at the default 24s of
                    buffered video is far more memory than a TV will give us
        Called with no arguments it behaves exactly as it always has.          */
@@ -109,7 +114,8 @@ class IPTVPlayer {
         this.applySubStyle(this.getSubStyle());
         this.applySubColour(this.getSubColour());
         this._watchTextTracks();
-        if (opts.keys !== false) this._setupKeys();
+        this._primary = opts.keys !== false;
+        if (this._primary) this._setupKeys();
     }
 
     /* Releases the decoder but keeps the instance usable — play() afterwards
@@ -146,16 +152,14 @@ class IPTVPlayer {
     // Bound in the CAPTURE phase on window, and player/engine.js loads before
     // dpad.js — so this listener sees every press first and nothing downstream
     // can take these keys away. That is what the Multiview guard is for: while
-    // the grid is open this player is stopped and off screen, and RED would
-    // otherwise cycle the engine of a stream nobody is watching (then start it
-    // playing again, stealing a decoder from the grid).
+    // the grid is open this player is stopped and off screen, and GREEN/YELLOW
+    // would otherwise act on a stream nobody is watching.
     _setupKeys() {
         const self = this;
         window.addEventListener("keydown", function (e) {
             if (typeof Multiview !== "undefined" && Multiview.isOpen()) return;
             const kc = e.keyCode || e.which;
-            if (kc === 403 /* RED */ || kc === 67 /* 'c' */)            { e.preventDefault(); self.cycleEngine(); }
-            else if (kc === 404 /* GREEN */ || kc === 68 /* 'd' */)     { e.preventDefault(); self._toggleDiag(); }
+            if (kc === 404 /* GREEN */ || kc === 68 /* 'd' */)     { e.preventDefault(); self._toggleDiag(); }
             else if (kc === 405 /* YELLOW */ || kc === 76 /* 'l' */)    { e.preventDefault(); self.tryLowestQuality(); }
         }, true);
     }
@@ -183,8 +187,6 @@ class IPTVPlayer {
             hint = I18n.t('player.err_hevc');
         } else if (this._codecs && _isDolby(this._codecs.a)) {
             hint = I18n.t('player.err_dolby');
-        } else {
-            hint = I18n.t('player.err_try_red');
         }
         const el = this._msgTarget();
         if (el) {
@@ -193,7 +195,7 @@ class IPTVPlayer {
         }
         if (typeof this.onError === "function") this.onError(hint);
     }
-    // Brief centred toast (engine name when cycling).
+    // Brief centred toast (engine saved after a fallback).
     _flash(text, ms) {
         let el = this._flashEl;
         if (!el) {
@@ -287,7 +289,7 @@ class IPTVPlayer {
         const audio = this.listAudioTracks();
         const subs  = this.listSubtitles();
         this._diagEl.textContent = [
-            "engine  : " + (this._activeEngine || "—") + (this._manual ? " (manual)" : "") +
+            "engine  : " + (this._activeEngine || "—") +
                 "   tier " + ((this._attemptIdx || 0) + 1) + "/" + ((this._attempts && this._attempts.length) || 1),
             "res     : " + (v.videoWidth || 0) + "×" + (v.videoHeight || 0),
             "codec   : " + (this._codecs ? ((this._codecs.v || "?") + " / " + (this._codecs.a || "?")) : "n/a (native)"),
@@ -306,7 +308,7 @@ class IPTVPlayer {
                 (_liveEngineHint() ? "   live starts on: " + _liveEngineHint() : ""),
             "tried   : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—"),
             "",
-            "(RED cycle · GREEN close · YELLOW lowest)"
+            "(GREEN close · YELLOW lowest)"
         ].join("\n");
     }
 
@@ -416,7 +418,7 @@ class IPTVPlayer {
         if (key !== this._lastUrl) {
             this._lowQuality = false;                          // new content → normal ABR
             /* Subtitles belong to the title, not to the player. They deliberately
-               survive _resetVideo() so that cycling engines with RED keeps them
+               survive _resetVideo() so that falling back to another engine keeps them
                (see _reattachExternalSubs), but that same persistence would carry
                one film's subtitles into the next when the page is reused rather
                than reloaded — Multiview and Live TV both drive play() repeatedly
@@ -429,6 +431,8 @@ class IPTVPlayer {
         this._lastUrl = key;
         this._urls    = urls;   // original list, for replay (tryLowestQuality)
         this._carryPos = 0;     // see _keepPosition
+        this._failedFirst = ""; // kind of the first attempt, once it has failed
+        this._everPlayed  = false;
         const gen = ++this._gen;
         this._tok++;
         this._manual = false;
@@ -474,7 +478,7 @@ class IPTVPlayer {
 
                    Added after native, never before it: native is hardware
                    accelerated and handles HEVC/HDR, so it stays the default and
-                   this is what RED now switches to when you want track control.
+                   the fallback when native can't play the file.
                    If the panel doesn't offer it the attempt simply fails and
                    playback falls back, exactly like any other tier. */
                 /* Whitelist real container extensions — a blanket "swap the
@@ -494,13 +498,13 @@ class IPTVPlayer {
     // the tier list rather than being pinned as the only option, so a preference
     // that happens to fail on one stream still falls back through the remaining
     // tiers instead of dead-ending on the error banner. Order is otherwise
-    // preserved, so RED still cycles through every tier as before.
+    // preserved.
     _applyEnginePreference(list) {
         // What actually worked here last time beats the global default, which is
         // only a starting guess for content we've never played. Last comes what
         // this TV has taught us about live channels (see _liveEngineHint).
         const isLive = String(this._contentKey || "").indexOf("ch:") === 0;
-        const want = _recalledEngine(this._contentKey) || _preferredEngine() ||
+        const want = _recalledEngine(this._contentKey) || _preferredEngine(_playerType(this._contentKey)) ||
                      (isLive ? _liveEngineHint() : "");
         if (!want || list.length < 2) return list;
         const preferred = list.filter(function (a) { return a.kind === want; });
@@ -560,40 +564,19 @@ class IPTVPlayer {
             }, 700);
             return;
         }
+        if (this._attemptIdx === 0 && !this._everPlayed) {
+            const first = this._attempts[0];
+            this._failedFirst = (first && first.kind) || "";
+        }
         this._attemptIdx++;
         this._runAttempt(gen);
     }
 
-    // RED: manually switch to the next engine and stay there.
-    cycleEngine() {
-        if (!this._lastUrl || !this._attempts || this._attempts.length < 2) return;
-        this._keepPosition();
-        this._manual = true;
-        this._stallFallback = -1;   // the user is choosing engines now
-        const gen = ++this._gen;
-        this._tok++;
-        this._clearWatchdog();
-        this.destroyHls();
-        this._attemptIdx = (this._attemptIdx + 1) % this._attempts.length;
-        const picked = this._attempts[this._attemptIdx];
-        // Remember the choice so "Remember last used" (Settings → Player) can
-        // start here next time. Written unconditionally — it costs nothing and
-        // means switching the setting to that mode later picks up a choice the
-        // user already made, rather than starting from nothing.
-        try { localStorage.setItem(PLAYER_LAST_KEY, picked.kind); } catch (_) {}
-        this._flash(I18n.t('player.engine', { name: picked.label }));
-        this._msg(I18n.t('common.loading'));
-        this._resetVideo();
-        this.video.style.display = "block";
-        this._runAttempt(gen);
-    }
-
     /* VOD and catch-up: remember where the picture was, so the attempt that
-       replaces this one (RED, or a reconnect after a drop) continues from
-       there instead of from 0 — RED used to restart the episode. Only taken
-       from an attempt that was actually playing; one that never started keeps
-       the position it inherited, so RED → engine that fails → RED still comes
-       back to the right place. Live channels are left alone: they rejoin at
+       replaces this one (a reconnect after a drop, or the next engine)
+       continues from there instead of from 0. Only taken from an attempt that
+       was actually playing; one that never started keeps the position it
+       inherited. Live channels are left alone: they rejoin at
        the live edge. Must run before anything resets the <video>. */
     _keepPosition() {
         if (String(this._contentKey || "").indexOf("ch:") === 0) return;
@@ -682,6 +665,25 @@ class IPTVPlayer {
         this._carryPos = 0;
         const a = this._attempts && this._attempts[this._attemptIdx];
         if (a) _rememberEngine(this._contentKey, a.kind);
+        /* The engine tried first failed before ever playing and this one
+           plays: make it the setting for this kind of content, so the next
+           stream starts here instead of waiting through the same failure.
+           Not from a secondary (Multiview) player, not when the first engine
+           had been playing (that was a drop, not a wrong engine), and not for
+           a live freeze rescue, which has its own slower rule. */
+        if (a && this._primary && this._failedFirst && !this._everPlayed &&
+            a.kind !== this._failedFirst && !this._stallEscalated) {
+            const type = _playerType(this._contentKey);
+            _learnEngine(type, this._failedFirst, a.kind);
+            this._diag.push("saved " + a.kind + " as the " + type + " player");
+            _logPlaybackEvent(PLAYER_LABELS[this._failedFirst] + " failed, " + PLAYER_LABELS[a.kind] +
+                              " played — now the " + type + " player");
+            this._flash(I18n.t('player.engine_saved', {
+                from: PLAYER_LABELS[this._failedFirst] || this._failedFirst,
+                to:   PLAYER_LABELS[a.kind] || a.kind
+            }), 5000);
+        }
+        this._everPlayed = true;
         this._startStallWatch(this._gen, this._tok);
         if (typeof this.onPlaying === "function") this.onPlaying();
     }
@@ -1246,8 +1248,8 @@ class IPTVPlayer {
     }
     // External subtitle files (from the Xtream panel, later OpenSubtitles).
     // Each is fetched once, converted to VTT and kept as a blob so it survives
-    // _resetVideo() wiping the <track> elements — otherwise pressing RED to
-    // switch engines silently destroyed every external subtitle for good.
+    // _resetVideo() wiping the <track> elements — otherwise falling back to
+    // another engine silently destroyed every external subtitle for good.
     addExternalSubs(list) {
         if (!list || !list.length) return;
         const self = this;

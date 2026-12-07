@@ -494,13 +494,13 @@
     }());
 
     /* ── Player panel: playback engine ─────────────────────────────────────── */
-    var PLAYER_PREF_KEY = 'iptv_default_player';
-    var PLAYER_LAST_KEY = 'iptv_last_player';
-    var PLAYER_LABELS   = { native: 'Native', hls: 'HLS.js', ts: 'Native TS' };
+    /* One engine setting for movies/series/catch-up and one for live TV. The
+       player writes these itself when the engine it tried first fails and
+       another plays (player/preferences.js _learnEngine); the line under each
+       select says so, so a changed value never looks like it came from nowhere.
+       Read and written through preferences.js, the same code the player uses. */
+    var PLAYER_LABELS_UI = { native: 'Native', hls: 'HLS.js', ts: 'Native TS' };
 
-    /* The player reads its preference keys with a plain getItem, not JSON.parse,
-       so they must be written as bare strings — save() would JSON-quote them and
-       nothing would ever match. */
     function loadRaw(key, fallback) {
         try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
     }
@@ -508,33 +508,48 @@
         try { localStorage.setItem(key, val); } catch (e) {}
     }
 
-    function refreshLastUsedHint() {
-        var hint = document.getElementById('player-last-hint');
-        var sel  = document.getElementById('cfg-default-player');
-        if (!hint || !sel) return;
-        if (sel.value !== 'last') { hint.style.display = 'none'; return; }
-        var last = loadRaw(PLAYER_LAST_KEY, '');
-        hint.style.display = '';
-        hint.textContent = PLAYER_LABELS[last]
-            ? I18n.t('settings.remembering', { name: PLAYER_LABELS[last] })
-            : I18n.t('settings.remember_none');
+    function learnedRecord(type) {
+        try { return (JSON.parse(localStorage.getItem('iptv_player_learned') || '{}') || {})[type] || null; }
+        catch (e) { return null; }
+    }
+    function forgetLearned(type) {
+        try {
+            var rec = JSON.parse(localStorage.getItem('iptv_player_learned') || '{}') || {};
+            delete rec[type];
+            localStorage.setItem('iptv_player_learned', JSON.stringify(rec));
+        } catch (e) {}
     }
 
     (function populatePlayer() {
-        var sel = document.getElementById('cfg-default-player');
-        if (sel) {
-            sel.value = loadRaw(PLAYER_PREF_KEY, 'auto');
-            if (!sel.value) sel.value = 'auto';       // unknown stored value
-            refreshLastUsedHint();
+        if (typeof _engineSetting !== 'function') return;
+        ['vod', 'live'].forEach(function (type) {
+            var sel  = document.getElementById('cfg-player-' + type);
+            var hint = document.getElementById('player-' + type + '-hint');
+            if (!sel) return;
+            var paintHint = function () {
+                if (!hint) return;
+                var rec = learnedRecord(type);
+                if (rec && rec.to === sel.value && PLAYER_LABELS_UI[rec.from] && PLAYER_LABELS_UI[rec.to]) {
+                    hint.textContent = I18n.t('settings.player_learned',
+                        { from: PLAYER_LABELS_UI[rec.from], to: PLAYER_LABELS_UI[rec.to] });
+                    hint.style.display = '';
+                } else {
+                    hint.style.display = 'none';
+                }
+            };
+            sel.value = _engineSetting(type);
+            if (!sel.value) sel.value = 'auto';
+            paintHint();
             sel.addEventListener('change', function () {
-                saveRaw(PLAYER_PREF_KEY, sel.value);
+                _setEngineSetting(type, sel.value);
+                forgetLearned(type);
                 /* Choosing an engine here is also the way to undo the one the
                    player learned for live channels after a freeze. */
-                try { localStorage.removeItem('iptv_live_engine_hint'); } catch (e) {}
-                refreshLastUsedHint();
+                if (type === 'live') { try { localStorage.removeItem('iptv_live_engine_hint'); } catch (e) {} }
+                paintHint();
                 setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
             });
-        }
+        });
     }());
 
     /* ── Subtitles panel: appearance ──────────────────────────────────────────

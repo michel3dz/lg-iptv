@@ -18,13 +18,30 @@
  */
 
 /* ── Engine preference (Settings → Player) ───────────────────────────────────
+   One setting for live channels and one for everything else (movies, series,
+   catch-up): a TV can be fine on native for live TS and need HLS.js for a
+   panel's MKV episodes, and one shouldn't overwrite the other.
+
+   The player also WRITES these: when the engine that was tried first fails and
+   another one plays, the one that played becomes the setting (see _learnEngine),
+   so the next stream starts there instead of sitting through the same error
+   and watchdog delay every time. Picking an engine in Settings overrides it.
+
    Kept as plain module-level values rather than static class fields, which are
    ES2022 and would need an extra Babel plugin on top of the Chrome 38 target. */
-var PLAYER_PREF_KEY  = "iptv_default_player";   // 'auto'|'native'|'hls'|'ts'|'last'
-var PLAYER_LAST_KEY  = "iptv_last_player";      // kind RED last landed on
+var PLAYER_PREF_KEY  = "iptv_default_player";   // pre-1.0.50 single setting; read once as the starting value
+var PLAYER_LAST_KEY  = "iptv_last_player";      // pre-1.0.50 'last used' (RED); same
+var PLAYER_TYPE_KEYS = { live: "iptv_player_live", vod: "iptv_player_vod" };   // 'auto'|'native'|'hls'|'ts'
+var PLAYER_LEARNED_KEY = "iptv_player_learned"; // { live|vod: { from, to, ts } } — why Settings shows what it shows
 var PLAYER_MEM_KEY   = "iptv_engine_memory";    // { contentKey: kind }
 var PLAYER_ENGINES   = ["native", "hls", "ts"];
+var PLAYER_LABELS    = { native: "Native", hls: "HLS.js", ts: "Native TS" };
 var PLAYER_MEM_MAX   = 200;                     // entries before pruning oldest
+
+/* "live" for channels (content key ch:…), "vod" for everything else. */
+function _playerType(key) {
+    return String(key || "").indexOf("ch:") === 0 ? "live" : "vod";
+}
 
 /* ── Per-content engine memory ───────────────────────────────────────────────
    A channel that only plays on HLS shouldn't cost two failed tiers every single
@@ -142,14 +159,45 @@ function _rememberLiveEngine(kind) {
     try { localStorage.setItem(PLAYER_LIVE_HINT_KEY, kind); } catch (_) {}
 }
 
-// Resolves the stored preference to a `kind`, or "" meaning "use the automatic
-// order" (native → hls → ts, the historical behaviour).
-function _preferredEngine() {
+/* The old single setting, as a starting value for TVs upgrading from it. */
+function _legacyPreferred() {
     var pref, last;
     try {
         pref = localStorage.getItem(PLAYER_PREF_KEY) || "auto";
         last = localStorage.getItem(PLAYER_LAST_KEY) || "";
-    } catch (_) { return ""; }
-    if (pref === "last") return PLAYER_ENGINES.indexOf(last) !== -1 ? last : "";
-    return PLAYER_ENGINES.indexOf(pref) !== -1 ? pref : "";
+    } catch (_) { return "auto"; }
+    if (pref === "last") return PLAYER_ENGINES.indexOf(last) !== -1 ? last : "auto";
+    return PLAYER_ENGINES.indexOf(pref) !== -1 ? pref : "auto";
+}
+
+/* The stored choice for `type` ('live' | 'vod'): 'auto' | 'native' | 'hls' | 'ts'.
+   Settings reads it through the same function so the two never disagree. */
+function _engineSetting(type) {
+    var v = null;
+    try { v = localStorage.getItem(PLAYER_TYPE_KEYS[type] || PLAYER_TYPE_KEYS.vod); } catch (_) {}
+    if (v === null) v = _legacyPreferred();
+    return PLAYER_ENGINES.indexOf(v) !== -1 ? v : "auto";
+}
+
+function _setEngineSetting(type, value) {
+    try { localStorage.setItem(PLAYER_TYPE_KEYS[type] || PLAYER_TYPE_KEYS.vod, value); } catch (_) {}
+}
+
+/* Resolves to a `kind` to try first, or "" for the automatic order
+   (native → hls → ts). */
+function _preferredEngine(type) {
+    var v = _engineSetting(type || "vod");
+    return v === "auto" ? "" : v;
+}
+
+/* The engine tried first failed and `to` played: make `to` the setting, and
+   note why, so Settings can say it was chosen automatically. */
+function _learnEngine(type, from, to) {
+    if (PLAYER_ENGINES.indexOf(to) === -1) return;
+    _setEngineSetting(type, to);
+    try {
+        var rec = JSON.parse(localStorage.getItem(PLAYER_LEARNED_KEY) || "{}") || {};
+        rec[type] = { from: from, to: to, ts: Date.now() };
+        localStorage.setItem(PLAYER_LEARNED_KEY, JSON.stringify(rec));
+    } catch (_) {}
 }

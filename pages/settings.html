@@ -174,21 +174,30 @@
                 <!-- Panel: Player -->
                 <div class="settings-panel" id="panel-player" role="tabpanel">
                     <p class="panel-hint" data-i18n="settings.streams_are_tried_with_each">
-                        Streams are tried with each player in turn until one works. Pick a default
-                        if one player is reliably better on your TV — it's tried first, and the
-                        others still act as fallbacks. The RED button cycles players during playback.
+                        Streams are tried with each player in turn until one works. When the chosen
+                        player fails and another one plays, the one that played becomes the choice
+                        here, so the next stream starts on it without the wait.
                     </p>
                     <div class="field-group">
-                        <label class="field-label" for="cfg-default-player" data-i18n="settings.default_player">Default player</label>
-                        <select class="settings-input settings-select" id="cfg-default-player">
+                        <label class="field-label" for="cfg-player-vod" data-i18n="settings.player_vod">Movies, series and catch-up</label>
+                        <select class="settings-input settings-select" id="cfg-player-vod">
                             <option value="auto" data-i18n="settings.automatic_try_each_in_order">Automatic — try each in order</option>
                             <option value="native" data-i18n="settings.native_tv_decoder_hevc_hdr">Native — TV decoder (HEVC, HDR, Dolby)</option>
                             <option value="hls" data-i18n="settings.hls_js_software_hls_h">HLS.js — software HLS (H.264 / AAC)</option>
                             <option value="ts" data-i18n="settings.native_ts_raw_mpeg_ts">Native TS — raw MPEG-TS</option>
-                            <option value="last" data-i18n="settings.remember_last_used_red_button">Remember last used (RED button)</option>
                         </select>
                     </div>
-                    <p class="panel-hint" id="player-last-hint" style="display:none"></p>
+                    <p class="panel-hint" id="player-vod-hint" style="display:none"></p>
+                    <div class="field-group">
+                        <label class="field-label" for="cfg-player-live" data-i18n="settings.player_live">Live TV</label>
+                        <select class="settings-input settings-select" id="cfg-player-live">
+                            <option value="auto" data-i18n="settings.automatic_try_each_in_order">Automatic — try each in order</option>
+                            <option value="native" data-i18n="settings.native_tv_decoder_hevc_hdr">Native — TV decoder (HEVC, HDR, Dolby)</option>
+                            <option value="hls" data-i18n="settings.hls_js_software_hls_h">HLS.js — software HLS (H.264 / AAC)</option>
+                            <option value="ts" data-i18n="settings.native_ts_raw_mpeg_ts">Native TS — raw MPEG-TS</option>
+                        </select>
+                    </div>
+                    <p class="panel-hint" id="player-live-hint" style="display:none"></p>
                     <div id="player-pref-status" class="settings-status"></div>
 
                     <div class="cat-section-label" style="margin-top:0.5rem" data-i18n="settings.video_output">Video output</div>
@@ -430,6 +439,7 @@
 <script src="../dist/js/data/favourites.js"></script>
 <script src="../assets/qrcode.js"></script>
 <script src="../dist/js/opensubtitles.js"></script>
+<script src="../dist/js/player/preferences.js"></script>
 <script src="../dist/js/settings.js"></script>
 </body>
 </html>
