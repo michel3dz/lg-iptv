@@ -494,14 +494,13 @@
         });
     }());
 
-    /* ── Player panel: playback engine ─────────────────────────────────────── */
-    /* One engine setting for movies/series/catch-up and one for live TV. The
-       player writes these itself when the engine it tried first fails and
-       another plays (player/preferences.js _learnEngine); the line under each
-       select says so, so a changed value never looks like it came from nowhere.
-       Read and written through preferences.js, the same code the player uses. */
-    var PLAYER_LABELS_UI = { native: 'Native', hls: 'HLS.js', ts: 'Native TS' };
-
+    /* ── Player panel: live TV and catch-up ──────────────────────────────────
+       Two choices, read and written through the same modules the player uses
+       (core/config.js for the format, core/playback.js for the player), so
+       Settings and playback never disagree. Nothing else writes them. hls.js
+       only plays HLS, so with MPEG-TS the player select shows the TV's player,
+       disabled, and the line under it says why. Movies and series have nothing
+       to choose: they always play the original file natively. */
     function loadRaw(key, fallback) {
         try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
     }
@@ -509,48 +508,38 @@
         try { localStorage.setItem(key, val); } catch (e) {}
     }
 
-    function learnedRecord(type) {
-        try { return (JSON.parse(localStorage.getItem('iptv_player_learned') || '{}') || {})[type] || null; }
-        catch (e) { return null; }
-    }
-    function forgetLearned(type) {
-        try {
-            var rec = JSON.parse(localStorage.getItem('iptv_player_learned') || '{}') || {};
-            delete rec[type];
-            localStorage.setItem('iptv_player_learned', JSON.stringify(rec));
-        } catch (e) {}
-    }
-
     (function populatePlayer() {
-        if (typeof _engineSetting !== 'function') return;
-        ['vod', 'live'].forEach(function (type) {
-            var sel  = document.getElementById('cfg-player-' + type);
-            var hint = document.getElementById('player-' + type + '-hint');
-            if (!sel) return;
-            var paintHint = function () {
-                if (!hint) return;
-                var rec = learnedRecord(type);
-                if (rec && rec.to === sel.value && PLAYER_LABELS_UI[rec.from] && PLAYER_LABELS_UI[rec.to]) {
-                    hint.textContent = I18n.t('settings.player_learned',
-                        { from: PLAYER_LABELS_UI[rec.from], to: PLAYER_LABELS_UI[rec.to] });
-                    hint.style.display = '';
-                } else {
-                    hint.style.display = 'none';
-                }
-            };
-            sel.value = _engineSetting(type);
-            if (!sel.value) sel.value = 'auto';
-            paintHint();
-            sel.addEventListener('change', function () {
-                _setEngineSetting(type, sel.value);
-                forgetLearned(type);
-                /* Choosing an engine here is also the way to undo the one the
-                   player learned for live channels after a freeze. */
-                if (type === 'live') { try { localStorage.removeItem('iptv_live_engine_hint'); } catch (e) {} }
-                paintHint();
-                setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
-            });
+        var fmt  = document.getElementById('cfg-live-format');
+        var ply  = document.getElementById('cfg-player-live');
+        var hint = document.getElementById('player-live-hint');
+        if (!fmt || !ply || typeof Playback === 'undefined') return;
+        var cfg = null;
+        try { cfg = Config.resolve(); } catch (e) {}
+        var paint = function () {
+            var ts = fmt.value === 'ts';
+            ply.disabled = ts;
+            ply.value = ts ? 'native' : Playback.livePlayer();
+            if (hint) hint.style.display = ts ? '' : 'none';
+        };
+        var saved = function () {
+            setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
+        };
+        fmt.value = Config.liveFormat(cfg);
+        paint();
+        fmt.addEventListener('change', function () {
+            Config.setLiveFormat(fmt.value);
+            paint();
+            saved();
+            /* The D-pad list is built once per panel and skips disabled
+               controls, so rebuild it now that the player select has been
+               disabled or enabled: otherwise DOWN lands on the disabled select
+               (and LEFT/RIGHT there would still change it), or never reaches
+               the re-enabled one. The ring stays on the format select. */
+            rebuildFocusables();
+            var i = focusables.indexOf(fmt);
+            if (i !== -1) focusIndex = i;
         });
+        ply.addEventListener('change', function () { Playback.setLivePlayer(ply.value); saved(); });
     }());
 
     /* ── Subtitles panel: appearance ──────────────────────────────────────────
@@ -940,13 +929,17 @@
                 'Key codes seen on Live TV that nothing responds to'));
         }
 
-        /* Live streams that froze mid-play and what the player did about it,
-           written by player/engine.js. Empty is the healthy state. */
-        var liveHint = loadRaw('iptv_live_engine_hint', '');
-        if (liveHint) {
-            list.appendChild(diagRow('Live channels start on', PLAYER_LABELS[liveHint] || liveHint,
-                'Learned after the native player froze — pick a player in Player to reset'));
+        /* How live channels and catch-up are played, as set in Player. */
+        if (typeof Playback !== 'undefined') {
+            try {
+                var lf = Config.liveFormat(Config.resolve());
+                list.appendChild(diagRow('Live TV & catch-up',
+                    (lf === 'ts' ? 'MPEG-TS · Native' : 'HLS · ' + Playback.LABELS[Playback.livePlayer()]),
+                    'Format and player from Player; movies and series always play natively'));
+            } catch (e) {}
         }
+        /* Live streams that dropped or froze mid-play and the reconnects,
+           written by player/engine.js. Empty is the healthy state. */
         var plog = load('iptv_playback_log', null);
         if (plog && plog.length) {
             list.appendChild(diagBlock('Playback freezes & recoveries', plog.map(function (e) {
@@ -1503,7 +1496,7 @@
        ends is what you'd expect. */
     function stepSelect(el, dir, wrap) {
         var n = el.options.length;
-        if (!n) return;
+        if (!n || el.disabled) return;   // a disabled select is shown, not chosen
         var i = el.selectedIndex + dir;
         if (wrap) i = (i + n) % n;
         else i = Math.max(0, Math.min(n - 1, i));
