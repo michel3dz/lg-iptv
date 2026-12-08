@@ -212,6 +212,7 @@ I18n.add('en', {
     "player.cant_play": "Can’t play this channel",
     "player.press_ok_sound": "Press OK for sound",
     "player.reconnecting": "Reconnecting",
+    "player.err_how": "Played with {player}, format {format}. To try another player or format, change it in Settings → Player.",
     "player.lowest_quality": "Lowest quality",
 
     /* ── audio ───────────────────────────────────────────────────────────────── */

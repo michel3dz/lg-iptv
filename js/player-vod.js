@@ -91,7 +91,8 @@
     /* ── Start playback ──────────────────────────────────────────────────── */
     /* One URL for everything this page plays — movie, episode or catch-up. */
     if (url && window.player && typeof player.play === 'function') {
-        player.play(url, { key: (meta && meta.key) || '' });
+        player.play(url, { key: (meta && meta.key) || '',
+                           kind: (meta && meta.type === 'catchup') ? 'catchup' : 'vod' });
     } else {
         var msg = document.getElementById('player-msg');
         if (msg) { msg.textContent = I18n.t('player.nothing'); msg.style.display = 'flex'; }

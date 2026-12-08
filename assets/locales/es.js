@@ -205,6 +205,7 @@ I18n.add('es', {
     "player.cant_play": "No se puede reproducir este canal",
     "player.press_ok_sound": "Pulsa OK para activar el sonido",
     "player.reconnecting": "Reconectando",
+    "player.err_how": "Reproducido con {player}, formato {format}. Para probar otro reproductor o formato, cámbialo en Ajustes → Reproductor.",
     "player.lowest_quality": "Calidad mínima",
 
     /* ── audio ── */

@@ -207,6 +207,7 @@ I18n.add('hi', {
     "player.cant_play": "यह चैनल नहीं चल सकता",
     "player.press_ok_sound": "आवाज़ के लिए OK दबाएँ",
     "player.reconnecting": "फिर से कनेक्ट हो रहा है",
+    "player.err_how": "{player} से चलाया गया, फ़ॉर्मैट {format}। दूसरा प्लेयर या फ़ॉर्मैट आज़माने के लिए इसे सेटिंग्स → प्लेयर में बदलें।",
     "player.lowest_quality": "सबसे कम गुणवत्ता",
 
     /* ── audio ── */

@@ -1,44 +1,54 @@
-/* player/engine.js — IPTVPlayer: tiered playback.
+/* player/engine.js — IPTVPlayer: plays one stream, the way Settings says.
  *
  * Deliberately ONE class in ONE file. Its methods share a great deal of private
- * state -- the generation/token pair that invalidates superseded attempts, the
- * live hls.js instance, the attempt list and its cursor -- and splitting them
- * across files would hide that coupling behind prototype patching rather than
- * reduce it. What genuinely separates out already has: codec naming
- * (player/codecs.js), engine preference (player/preferences.js), subtitle
- * parsing and language names (data/subtitles.js), HTTP (core/net.js).
+ * state -- the generation/token pair that invalidates superseded starts, the
+ * live hls.js instance, the retry count -- and splitting them across files
+ * would hide that coupling behind prototype patching rather than reduce it.
+ * What genuinely separates out already has: codec naming (player/codecs.js),
+ * the playback settings (core/playback.js, core/config.js), subtitle parsing
+ * and language names (data/subtitles.js), HTTP (core/net.js).
  *
- *   Tier 1  native <video>   (platform/hardware pipeline -- HEVC, HDR, Dolby)
- *   Tier 2  hls.js (MSE)     (software HLS demux -- H.264/AAC)
- *   Tier 3  native on .ts    (raw MPEG-TS via the platform; live only)
- *
- * Auto-advance happens ONLY on a real `error` or a genuine no-data stall.
- * "Playing" = success; a stream that is actually running is never second-
- * guessed (an earlier decoded-frame heuristic falsely failed HDR playback). If
- * the engine tried first fails and another one plays, the one that played
- * becomes the setting in Settings → Player (see _onPlaying), so the next
- * stream starts there. There is no manual engine switch in the player.
- * The one exception is a LIVE channel whose picture stops moving altogether
- * after it was playing — see "Live freeze recovery" below.
+ * Which engine plays a stream is decided BEFORE it starts and never changes:
+ *   • movies and series: the original file, on the TV's decoder (native);
+ *   • live channels and catch-up: the player chosen in Settings → Player —
+ *     the TV's decoder, or hls.js when the stream is HLS (hls.js plays nothing
+ *     else, so a non-HLS stream is always the TV's).
+ * There is no "try the next engine": a stream that does not start within its
+ * deadline, or fails before it has played, shows an error that says where to
+ * change the player. A stream that HAS played and then drops (a network
+ * hiccup, a frozen live picture) is reconnected — same engine, same URL — up
+ * to RETRY_DELAYS_MS.length times, waiting longer each time, and VOD carries
+ * on from where it was. Nothing here ever writes a setting.
  *
  * Remote: GREEN = diagnostics, YELLOW = lowest quality.
  */
 
-/* ── Live freeze recovery ─────────────────────────────────────────────────────
-   A live HLS playlist only lists the last ~30s of the channel; the player has
-   to keep re-fetching it to get further. When that refresh stops working the
-   stream plays out what it had and then freezes — no error event, nothing for
-   the tier logic to react to — and the only way out used to be changing
-   channel by hand, which "fixed" it for another 30s. (Reported on webOS 26,
-   which plays live .m3u8 natively; see _recoverStall for what is tried.)
+/* ── Timing ───────────────────────────────────────────────────────────────────
+   START_TIMEOUT_MS  how long a stream may take from play() to a moving picture
+                     before it is reported as not playing. A movie or episode
+                     gets longer: an Xtream server can take a while to open a
+                     big MKV, while a live channel that has not started in 15s
+                     is not going to.
+   RETRY_DELAYS_MS   the waits before each reconnect after a stream that was
+                     playing drops; once used up, the error is shown.
+   RETRY_RESET_MS    playing cleanly for this long gives the retries back, so a
+                     film that drops once an hour is not out of retries by its
+                     fourth drop.
+   LIVE_STALL_MS     how long a live picture may stand still before it counts
+                     as frozen rather than rebuffering. A live HLS playlist
+                     only lists the last ~30s of the channel; when its refresh
+                     stops working the stream plays out what it had and stops,
+                     with no error event — this is what notices. */
+var START_TIMEOUT_MS = { live: 15000, catchup: 15000, vod: 30000 };
+var RETRY_DELAYS_MS  = [1000, 3000, 8000];
+var RETRY_RESET_MS   = 60000;
+var LIVE_STALL_MS    = 8000;
+var PLAYBACK_LOG_KEY = "iptv_playback_log";
 
-   LIVE_STALL_MS is how long the picture may stand still before it counts as a
-   freeze rather than a rebuffer. LIVE_HINT_AFTER_MS is how long HLS.js must
-   run cleanly after rescuing a frozen native stream before the app concludes
-   that, on this TV, live channels should start on HLS.js. */
-var LIVE_STALL_MS      = 8000;
-var LIVE_HINT_AFTER_MS = 120000;
-var PLAYBACK_LOG_KEY   = "iptv_playback_log";
+/* An HLS stream, judged by the path (a query string may carry anything). */
+function _isHlsUrl(url) {
+    return /\.m3u8$/i.test(String(url || "").split("#")[0].split("?")[0]);
+}
 
 /* Freezes and recoveries, newest first, for Settings → Diagnostics. The GREEN
    overlay shows the current stream's history, but only while it is open — this
@@ -84,10 +94,7 @@ class IPTVPlayer {
          wrap      where overlays are appended (defaults to #pip-wrap)
          msgEl     where status/error text goes (defaults to #player-msg)
          keys      false to skip the global GREEN/YELLOW bindings, so four
-                   tiles don't all react to one button press. Also marks a
-                   secondary player, which never changes Settings → Player
-                   (a tile failing for want of a free decoder says nothing
-                   about which engine suits this TV)
+                   tiles don't all react to one button press
          lightBuffer  smaller HLS buffers — four streams at the default 24s of
                    buffered video is far more memory than a TV will give us
        Called with no arguments it behaves exactly as it always has.          */
@@ -100,8 +107,11 @@ class IPTVPlayer {
         this.hls      = null;
         this._watchdog = null;
         this._gen      = 0;   // bumped per play()    — neutralises a previous channel
-        this._tok      = 0;   // bumped per attempt   — neutralises a previous tier
-        this._manual   = false;
+        this._tok      = 0;   // bumped per start     — neutralises a previous start or retry
+        this._retryTimer = null;
+        this._retries  = 0;
+        this._kind     = "vod";   // "live" | "catchup" | "vod"
+        this._url      = "";
         this._lowQuality = false;
         this._playingSince = 0;   // Date.now() once the current attempt reaches 'playing'
         this._diag     = [];
@@ -127,6 +137,7 @@ class IPTVPlayer {
         this._gen++;
         this._tok++;
         this._clearWatchdog();
+        this._clearRetry();
         this._resetVideo();
         this._activeEngine = "";
         this._playingSince = 0;
@@ -136,9 +147,10 @@ class IPTVPlayer {
        these when it closes; leaving one attached keeps a hardware decode
        pipeline reserved, and the main player then can't start. */
     destroy() {
-        this._gen++;                 // neutralise any in-flight attempt
+        this._gen++;                 // neutralise any in-flight start
         this._tok++;
         this._clearWatchdog();
+        this._clearRetry();
         if (this._cueWatch) { clearInterval(this._cueWatch); this._cueWatch = null; }
         if (this._diagTimer) { clearInterval(this._diagTimer); this._diagTimer = null; }
         this._resetVideo();
@@ -188,14 +200,29 @@ class IPTVPlayer {
         } else if (this._codecs && _isDolby(this._codecs.a)) {
             hint = I18n.t('player.err_dolby');
         }
+        /* Live channels and catch-up have a player and a format to choose in
+           Settings, so the message says what was used and where to change it.
+           Movies and series have nothing to choose. */
+        let how = "";
+        if (this._kind !== "vod") {
+            how = I18n.t('player.err_how', { player: this._activeEngine, format: this._formatLabel() });
+        }
         const el = this._msgTarget();
         if (el) {
-            el.innerHTML = '<div class="pm-title">' + _esc(I18n.t('player.cant_play')) + '</div><div class="pm-detail">' + _esc(hint) + "</div>";
+            el.innerHTML = '<div class="pm-title">' + _esc(I18n.t('player.cant_play')) + '</div><div class="pm-detail">' + _esc(hint) + "</div>" +
+                (how ? '<div class="pm-detail">' + _esc(how) + "</div>" : "");
             el.style.display = "flex";
         }
         if (typeof this.onError === "function") this.onError(hint);
     }
-    // Brief centred toast (engine saved after a fallback).
+    /* "HLS" / "MPEG-TS" / the file's own extension, from the URL. */
+    _formatLabel() {
+        const path = String(this._url || "").split("#")[0].split("?")[0];
+        const m = /\.([a-z0-9]{2,4})$/i.exec(path);
+        const ext = m ? m[1].toLowerCase() : "";
+        return ext === "m3u8" ? "HLS" : ext === "ts" ? "MPEG-TS" : (ext ? "." + ext : "?");
+    }
+    // Brief centred toast.
     _flash(text, ms) {
         let el = this._flashEl;
         if (!el) {
@@ -215,7 +242,7 @@ class IPTVPlayer {
     }
 
     // ── Diagnostics overlay (GREEN) ─────────────────────────────────────────────
-    _decodedFrames() {                       // display-only; never drives fallback
+    _decodedFrames() {                       // diagnostics and the live freeze check only
         const v = this.video;
         try {
             if (v.getVideoPlaybackQuality) {
@@ -276,11 +303,7 @@ class IPTVPlayer {
     // tracks, but an MKV is handed straight to the platform decoder, which is
     // opaque to JavaScript — so its subtitle streams can never appear here.
     _sourceDesc() {
-        const a = this._attempts && this._attempts[this._attemptIdx];
-        const url = (a && a.url) || this.video.currentSrc || "";
-        const m = /\.([a-z0-9]{2,4})(?:\?|$)/i.exec(url.split("#")[0]);
-        const ext = m ? "." + m[1].toLowerCase() : "?";
-        return ext + "  via " + ((a && a.kind) || "?");
+        return this._formatLabel() + "  (" + this._kind + ")";
     }
 
     _updateDiag() {
@@ -289,8 +312,7 @@ class IPTVPlayer {
         const audio = this.listAudioTracks();
         const subs  = this.listSubtitles();
         this._diagEl.textContent = [
-            "engine  : " + (this._activeEngine || "—") +
-                "   tier " + ((this._attemptIdx || 0) + 1) + "/" + ((this._attempts && this._attempts.length) || 1),
+            "engine  : " + (this._activeEngine || "—") + "   " + this._engineWhy(),
             "res     : " + (v.videoWidth || 0) + "×" + (v.videoHeight || 0),
             "codec   : " + (this._codecs ? ((this._codecs.v || "?") + " / " + (this._codecs.a || "?")) : "n/a (native)"),
             "time    : " + (v.currentTime || 0).toFixed(1) + (isFinite(v.duration) ? " / " + v.duration.toFixed(1) : " (live)") + "   paused:" + v.paused + "   muted:" + v.muted + (this._autoMuted ? " (autoplay)" : ""),
@@ -304,9 +326,8 @@ class IPTVPlayer {
             "sub src : " + _subsDiag(),
             "error   : " + (v.error ? _mediaErrText(v.error) : "—"),
             "lowQ    : " + (this._lowQuality ? "on" : "off"),
-            "freezes : " + (this._stalls || 0) + (this._stallEscalated ? "   (native → HLS.js tried)" : "") +
-                (_liveEngineHint() ? "   live starts on: " + _liveEngineHint() : ""),
-            "tried   : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—"),
+            "retries : " + (this._retries || 0) + "/" + RETRY_DELAYS_MS.length + "   freezes: " + (this._stalls || 0),
+            "log     : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—"),
             "",
             "(GREEN close · YELLOW lowest)"
         ].join("\n");
@@ -403,40 +424,40 @@ class IPTVPlayer {
         window.addEventListener("click", restore, true);
     }
 
-    // `url` may be a single URL or an array of candidate URLs (e.g. catch-up,
-    // where the same programme is reachable via two timeshift endpoints). Each
-    // candidate is expanded into its native/HLS/TS attempts, tried in order.
-    // `opts.key` identifies the content (channel / movie / episode) so the engine
-    // that works for it can be remembered across sessions. Optional — without it
-    // playback behaves exactly as before, just without the learning.
+    /* Plays `url`. `opts.key` identifies the content (ch:… / m:… / e:…) for the
+       diagnostics and the playback log; `opts.kind` is "live", "catchup" or
+       "vod" — without it a ch: key means live and anything else a movie or
+       episode. */
     play(url, opts) {
         if (!url) return;
-        const urls = Array.isArray(url) ? url.filter(Boolean) : [url];
-        if (!urls.length) return;
-        this._contentKey = (opts && opts.key) || "";
-        const key = urls.join("|");
-        if (key !== this._lastUrl) {
+        url = String(url);
+        const key  = (opts && opts.key) || "";
+        const kind = (opts && opts.kind) || (key.indexOf("ch:") === 0 ? "live" : "vod");
+        if (url !== this._url) {
             this._lowQuality = false;                          // new content → normal ABR
-            /* Subtitles belong to the title, not to the player. They deliberately
-               survive _resetVideo() so that falling back to another engine keeps them
-               (see _reattachExternalSubs), but that same persistence would carry
+            /* Subtitles belong to the title, not to the player. They survive
+               _resetVideo() so that a reconnect keeps them (see
+               _reattachExternalSubs), but that same persistence would carry
                one film's subtitles into the next when the page is reused rather
-               than reloaded — Multiview and Live TV both drive play() repeatedly
-               on one instance. Different content, so they go. */
+               than reloaded — Multiview and Live TV both drive play()
+               repeatedly on one instance. Different content, so they go. */
             this._extSubs = null;
             this._extSubsRequested = 0;
             this._extSubsFailed = 0;
             if (typeof AssSubs !== "undefined") AssSubs.destroy();
         }
-        this._lastUrl = key;
-        this._urls    = urls;   // original list, for replay (tryLowestQuality)
-        this._carryPos = 0;     // see _keepPosition
-        this._failedFirst = ""; // kind of the first attempt, once it has failed
-        this._everPlayed  = false;
+        this._url        = url;
+        this._contentKey = key;
+        this._kind       = kind;
+        this._engine     = this._engineFor(url, kind);
+        this._activeEngine = this._engine === "hls" ? "HLS.js" : "Native";
+        this._carryPos   = 0;      // see _keepPosition
+        this._retries    = 0;
+        this._everPlayed = false;
         const gen = ++this._gen;
         this._tok++;
-        this._manual = false;
         this._clearWatchdog();
+        this._clearRetry();
         this._resetVideo();
         this.video.style.display = "block";
         this._msg(I18n.t('common.loading'));
@@ -445,182 +466,107 @@ class IPTVPlayer {
         this._codecs = null;
         this._res    = "";
         this._stalls = 0;
-        this._stallEscalated = false;   // native → HLS.js already tried for a freeze
-        this._stallFallback  = -1;      // attempt to return to if that didn't help
-        this._attempts   = this._buildAttempts(urls);
-        this._attemptIdx = 0;
-        this._runAttempt(gen);
+        this._start(gen);
     }
 
-    // `kind` is the stable identity of a tier ("native" | "hls" | "ts") — `engine`
-    // is how it's played and `label` is for humans, so neither is safe to match
-    // the saved preference against (both "Native" and "Native TS" run the native
-    // engine, and labels get a " 1"/" 2" suffix when there are multiple URLs).
-    _buildAttempts(urls) {
-        if (!Array.isArray(urls)) urls = [urls];
-        const list = [];
-        const multi = urls.length > 1;
-        urls.forEach(function (url, i) {
-            const tag   = multi ? " " + (i + 1) : "";
-            const isHls = url.indexOf(".m3u8") !== -1;
-            list.push({ engine: "native", kind: "native", url: url, label: "Native" + tag });
-            if (isHls) {
-                list.push({ engine: "hls", kind: "hls", url: url, label: "HLS" + tag });
-                const ts = url.replace(/\.m3u8(\?[^#]*)?$/i, ".ts$1");
-                if (ts !== url) list.push({ engine: "native", kind: "ts", url: ts, label: "Native TS" + tag });
-            } else {
-                /* Direct VOD file (.mkv/.mp4/.avi). The hardware pipeline plays
-                   these but keeps their audio and subtitle streams to itself —
-                   an MKV in particular is opaque to JS, since Chromium has no
-                   demuxer for it. Most Xtream panels expose the same item as HLS
-                   via an extension swap; when they do, hls.js demuxes in
-                   software and CAN list those tracks.
-
-                   Added after native, never before it: native is hardware
-                   accelerated and handles HEVC/HDR, so it stays the default and
-                   the fallback when native can't play the file.
-                   If the panel doesn't offer it the attempt simply fails and
-                   playback falls back, exactly like any other tier. */
-                /* Whitelist real container extensions — a blanket "swap the
-                   extension" also rewrote catch-up's query-style
-                   `timeshift.php?…` endpoint into a nonsense `.m3u8`, adding a
-                   tier that could only ever burn the 12s stall watchdog. */
-                const m3u8 = url.replace(
-                    /\.(mkv|mp4|m4v|avi|mov|mpe?g|wmv|flv|webm|divx|3gp|ts)(\?[^#]*)?$/i,
-                    ".m3u8$2");
-                if (m3u8 !== url) list.push({ engine: "hls", kind: "hls", url: m3u8, label: "HLS" + tag });
-            }
-        });
-        return this._applyEnginePreference(list);
+    /* The engine for this stream, decided once, before it starts. */
+    _engineFor(url, kind) {
+        if (kind === "vod") return "native";
+        const want = (typeof Playback !== "undefined") ? Playback.livePlayer() : "native";
+        return (want === "hls" && _isHlsUrl(url)) ? "hls" : "native";
     }
 
-    // The user's preferred engine (Settings → Player) is moved to the FRONT of
-    // the tier list rather than being pinned as the only option, so a preference
-    // that happens to fail on one stream still falls back through the remaining
-    // tiers instead of dead-ending on the error banner. Order is otherwise
-    // preserved.
-    _applyEnginePreference(list) {
-        // What actually worked here last time beats the global default, which is
-        // only a starting guess for content we've never played. Last comes what
-        // this TV has taught us about live channels (see _liveEngineHint).
-        const isLive = String(this._contentKey || "").indexOf("ch:") === 0;
-        const want = _recalledEngine(this._contentKey) || _preferredEngine(_playerType(this._contentKey)) ||
-                     (isLive ? _liveEngineHint() : "");
-        if (!want || list.length < 2) return list;
-        const preferred = list.filter(function (a) { return a.kind === want; });
-        if (!preferred.length || preferred.length === list.length) return list;
-        const rest = list.filter(function (a) { return a.kind !== want; });
-        return preferred.concat(rest);
+    /* Why that engine, for the GREEN overlay: what Settings says, and the one
+       case where it cannot apply (hls.js only plays HLS). */
+    _engineWhy() {
+        if (this._kind === "vod") return "(movies and series always play on the TV)";
+        const want = (typeof Playback !== "undefined") ? Playback.livePlayer() : "native";
+        const label = (typeof Playback !== "undefined" && Playback.LABELS[want]) || want;
+        if (want === "hls" && this._engine !== "hls") return "(Settings: " + label + " — not an HLS stream)";
+        return "(Settings: " + label + ")";
     }
 
-    _runAttempt(gen) {
+    /* One start of the stream: the first, or a reconnect. */
+    _start(gen) {
         if (gen !== this._gen) return;
-        const a = this._attempts[this._attemptIdx];
-        if (!a) { this.destroyHls(); this._showError(); return; }
         const tok = this._tok;
         this._stopStallWatch();
         this._dropAttemptListeners();
-        this._activeEngine = a.label;
-        this._playingSince = 0;   // set on 'playing'; drives mid-play recovery
+        this._playingSince = 0;   // set on 'playing'
         this._reattachExternalSubs();
-        if (a.engine === "hls") this._playHls(gen, tok, a.url);
-        else                    this._playNative(gen, tok, a.url);
+        this._armStart(gen, tok);   // first: an engine that fails at once clears it in _fail
+        if (this._engine === "hls") this._playHls(gen, tok, this._url);
+        else                        this._playNative(gen, tok, this._url);
     }
 
-    // Auto-advance to the next tier — disabled in manual mode (the user drives).
-    // Exception: if THIS engine had already been playing steadily (5s+) and then
-    // died — a platform pipeline hiccup (e.g. some webOS builds reset the
-    // decoder on a video resize) or a brief network drop — restart the SAME
-    // engine instead of cascading through the tiers to the error banner. Live
-    // streams simply rejoin at the live edge. A stream that dies again within
-    // 5s of recovering falls through to the normal tier advance.
-    _next(gen, reason) {
+    /* Something went wrong with the current start. Before the stream has ever
+       played this is the end: the error is shown and nothing else is tried. A
+       stream that HAS played is reconnected — same engine, same URL — after
+       the next wait in RETRY_DELAYS_MS, until they run out. */
+    _fail(gen, reason) {
         if (gen !== this._gen) return;
         this._keepPosition();
         this._clearWatchdog();
         this._stopStallWatch();
         if (reason) this._diag.push(reason);
-        if (this._manual) return;
         this._tok++;
         this.destroyHls();
-        /* HLS.js was brought in to rescue a frozen native stream and couldn't
-           even start. Go back to the engine that WAS playing rather than on
-           down the tier list — a stream that plays with the odd freeze beats
-           an error banner. */
-        if (this._stallFallback >= 0 && !this._playingSince) {
-            const back = this._stallFallback;
-            this._stallFallback = -1;
-            this._diag.push("HLS.js didn't start — back to " + this._attempts[back].label);
-            this._attemptIdx = back;
-            this._runAttempt(gen);
-            return;
-        }
-        if (this._playingSince && Date.now() - this._playingSince > 5000) {
-            this._diag.push("reconnect " + this._activeEngine);
+        if (this._playingSince && Date.now() - this._playingSince > RETRY_RESET_MS) this._retries = 0;
+        if (this._everPlayed && this._retries < RETRY_DELAYS_MS.length) {
+            const delay = RETRY_DELAYS_MS[this._retries++];
+            const note = "reconnect " + this._retries + "/" + RETRY_DELAYS_MS.length + " in " + (delay / 1000) + "s";
+            this._diag.push(note);
+            /* Most reasons already start with the engine ("Native: …"). */
+            const what = reason && reason.indexOf(this._activeEngine + ":") === 0 ? reason
+                       : this._activeEngine + ": " + (reason || "dropped");
+            _logPlaybackEvent(what + " — " + note +
+                              (this._contentKey ? "  [" + this._contentKey + "]" : ""));
             this._msg(I18n.t('player.reconnecting'));
             const self = this, tok = this._tok;
-            setTimeout(function () {
-                if (gen === self._gen && tok === self._tok) self._runAttempt(gen);
-            }, 700);
+            this._retryTimer = setTimeout(function () {
+                self._retryTimer = null;
+                if (self._alive(gen, tok)) self._start(gen);
+            }, delay);
             return;
         }
-        if (this._attemptIdx === 0 && !this._everPlayed) {
-            const first = this._attempts[0];
-            this._failedFirst = (first && first.kind) || "";
+        if (this._everPlayed) {
+            _logPlaybackEvent(this._activeEngine + ": gave up after " + RETRY_DELAYS_MS.length + " reconnects" +
+                              (this._contentKey ? "  [" + this._contentKey + "]" : ""));
         }
-        this._attemptIdx++;
-        this._runAttempt(gen);
+        /* Stop the stream behind the error. A server that answers after the
+           deadline would otherwise start the picture and sound under "Can't
+           play", and a Multiview tile would keep the decoder it failed on. */
+        this._resetVideo();
+        this._showError();
     }
 
-    /* VOD and catch-up: remember where the picture was, so the attempt that
-       replaces this one (a reconnect after a drop, or the next engine)
-       continues from there instead of from 0. Only taken from an attempt that
-       was actually playing; one that never started keeps the position it
-       inherited. Live channels are left alone: they rejoin at
-       the live edge. Must run before anything resets the <video>. */
+    _clearRetry() {
+        if (this._retryTimer) { clearTimeout(this._retryTimer); this._retryTimer = null; }
+    }
+
+    /* Movies, episodes and catch-up: remember where the picture was, so the
+       reconnect continues from there instead of from 0. Only taken from a
+       start that was actually playing; one that never started keeps the
+       position it inherited. Live channels rejoin at the live edge. Must run
+       before anything resets the <video>. */
     _keepPosition() {
-        if (String(this._contentKey || "").indexOf("ch:") === 0) return;
+        if (this._kind === "live") return;
         const v = this.video, pos = v.currentTime || 0;
         if (this._playingSince && pos > 1 && isFinite(v.duration)) this._carryPos = pos;
     }
 
-    // Stall watchdog — fires only if NOTHING loads (no data, no error). Auto only.
-    _arm(gen, tok) {
+    /* The start deadline: from now until the picture moves. One deadline, not
+       one for "data" and another for "playing" — whichever part is slow, the
+       user waits the same time before being told. */
+    _armStart(gen, tok) {
         this._clearWatchdog();
-        if (this._manual) return;
-        const self = this;
+        const self = this, ms = START_TIMEOUT_MS[this._kind] || START_TIMEOUT_MS.vod;
         this._watchdog = setTimeout(function () {
-            if (self._alive(gen, tok)) self._next(gen, self._activeEngine + ": no data after 12s");
-        }, 12000);
+            if (self._alive(gen, tok)) self._fail(gen, self._activeEngine + ": not playing after " + (ms / 1000) + "s");
+        }, ms);
     }
 
-    /* Data has arrived, so this is not a dead URL — but loaded is not playing.
-       The watchdog used to be switched off at this point, which meant a stream
-       that delivered its first frame and then never started (a decoder that
-       refused it, an autoplay refusal, a 'playing' event the platform never
-       sent) sat on "Loading…" forever with nothing left to move it on. It is
-       re-armed with a longer allowance instead. If the picture turns out to be
-       moving after all, that counts as playing; otherwise the next tier is
-       tried exactly as for any other failure. */
-    _armStarted(gen, tok) {
-        this._clearWatchdog();
-        if (this._manual) return;
-        const self = this, v = this.video;
-        const t0 = v.currentTime || 0;
-        this._watchdog = setTimeout(function () {
-            if (!self._alive(gen, tok)) return;
-            /* Judged by the clock having moved, not by readyState: platform
-               pipelines don't all keep readyState current, and a stream that
-               is visibly running must never be torn down for a stale flag. */
-            if (!v.paused && (v.currentTime > t0 + 0.5 || (v.readyState >= 3 && v.currentTime > 0))) {
-                self._onPlaying();
-                return;
-            }
-            self._next(gen, self._activeEngine + ": loaded but never started playing");
-        }, 20000);
-    }
-
-    /* Success signals for one attempt: the 'playing' event, or the clock
+    /* Success signals for one start: the 'playing' event, or the clock
        visibly moving. Some platform pipelines are sparing with 'playing' (it
        can fire before the first frame, or not at all after a quick start), and
        a stream that is plainly running must not be left under the "Loading…"
@@ -648,41 +594,15 @@ class IPTVPlayer {
         this._attemptListeners.push(["timeupdate", onTime]);
         this._once("loadeddata", function () {
             if (!self._alive(gen, tok) || done) return;
-            self._armStarted(gen, tok);
             if (v.paused) self._play(gen, tok);   // the first play() may have run before there was anything to play
         });
     }
 
-    // Shared success path: the moment a tier genuinely plays, bank it against
-    // this content so the next play starts there instead of re-walking the
-    // tiers. Recorded on 'playing' rather than on load, because loading proves
-    // nothing on webOS — plenty of streams load and then fail to decode.
     _onPlaying() {
         this._clearWatchdog();
         this._hideMsg();
         this._playingSince = Date.now();
-        this._stallFallback = -1;
         this._carryPos = 0;
-        const a = this._attempts && this._attempts[this._attemptIdx];
-        if (a) _rememberEngine(this._contentKey, a.kind);
-        /* The engine tried first failed before ever playing and this one
-           plays: make it the setting for this kind of content, so the next
-           stream starts here instead of waiting through the same failure.
-           Not from a secondary (Multiview) player, not when the first engine
-           had been playing (that was a drop, not a wrong engine), and not for
-           a live freeze rescue, which has its own slower rule. */
-        if (a && this._primary && this._failedFirst && !this._everPlayed &&
-            a.kind !== this._failedFirst && !this._stallEscalated) {
-            const type = _playerType(this._contentKey);
-            _learnEngine(type, this._failedFirst, a.kind);
-            this._diag.push("saved " + a.kind + " as the " + type + " player");
-            _logPlaybackEvent(PLAYER_LABELS[this._failedFirst] + " failed, " + PLAYER_LABELS[a.kind] +
-                              " played — now the " + type + " player");
-            this._flash(I18n.t('player.engine_saved', {
-                from: PLAYER_LABELS[this._failedFirst] || this._failedFirst,
-                to:   PLAYER_LABELS[a.kind] || a.kind
-            }), 5000);
-        }
         this._everPlayed = true;
         this._startStallWatch(this._gen, this._tok);
         if (typeof this.onPlaying === "function") this.onPlaying();
@@ -692,17 +612,16 @@ class IPTVPlayer {
        Once a live channel is playing, check every second that it is still
        moving: the clock advancing, or frames still being decoded. Paused,
        seeking, ended and a hidden page don't count. Only judged once the clock
-       has been SEEN to move on this attempt — a pipeline whose currentTime
-       never updates would otherwise read as frozen from the first second and
-       be restarted every eight. VOD and catch-up are left alone: a pause in
-       buffering there is the network, and restarting would lose the position. */
+       has been SEEN to move — a pipeline whose currentTime never updates would
+       otherwise read as frozen from the first second. A freeze is a drop like
+       any other: _fail reconnects the same engine at the live edge. VOD and
+       catch-up are left alone: a pause in buffering there is the network, and
+       the player rides it out. */
     _startStallWatch(gen, tok) {
         this._stopStallWatch();
-        if (String(this._contentKey || "").indexOf("ch:") !== 0) return;
+        if (this._kind !== "live") return;
         const self = this, v = this.video;
-        const a = this._attempts && this._attempts[this._attemptIdx];
-        const since = Date.now();
-        let lastT = v.currentTime, lastF = this._decodedFrames(), lastMove = since, clockSeen = false;
+        let lastT = v.currentTime, lastF = this._decodedFrames(), lastMove = Date.now(), clockSeen = false;
         this._stallTimer = setInterval(function () {
             if (!self._alive(gen, tok)) { self._stopStallWatch(); return; }
             const now = Date.now();
@@ -715,22 +634,10 @@ class IPTVPlayer {
             const framesMoved = f >= 0 && lastF >= 0 && f > lastF;
             lastT = t; lastF = f;
             if (clockMoved) clockSeen = true;
-            if (clockMoved || framesMoved) {
-                lastMove = now;
-                /* HLS.js has now carried a channel the native player froze on
-                   for a good while: on this TV, start live channels there. */
-                if (self._stallEscalated && !self._hintSaved && a && a.kind === "hls" &&
-                    now - since > LIVE_HINT_AFTER_MS) {
-                    self._hintSaved = true;
-                    _rememberLiveEngine("hls");
-                    _logPlaybackEvent("HLS.js ran " + Math.round(LIVE_HINT_AFTER_MS / 60000) +
-                                      " min without freezing — live channels now start on HLS.js");
-                }
-                return;
-            }
+            if (clockMoved || framesMoved) { lastMove = now; return; }
             if (clockSeen && now - lastMove >= LIVE_STALL_MS) {
-                self._stopStallWatch();
-                self._recoverStall(gen, now - lastMove);
+                self._stalls = (self._stalls || 0) + 1;
+                self._fail(gen, "picture froze for " + Math.round((now - lastMove) / 1000) + "s");
             }
         }, 1000);
     }
@@ -739,51 +646,11 @@ class IPTVPlayer {
         if (this._stallTimer) { clearInterval(this._stallTimer); this._stallTimer = null; }
     }
 
-    /* A frozen live stream. The first freeze on the native player moves the
-       same URL to HLS.js, which re-fetches the live playlist itself instead of
-       leaving it to the TV's pipeline — the likeliest thing to have broken.
-       Anything else (HLS.js frozen too, the TS tier, a second freeze, manual
-       mode) restarts the same engine at the live edge: exactly what changing
-       channel and back was doing by hand, without the trip. */
-    _recoverStall(gen, stalledMs) {
-        if (gen !== this._gen) return;
-        const a = this._attempts && this._attempts[this._attemptIdx];
-        if (!a) return;
-        this._stalls = (this._stalls || 0) + 1;
-        this._clearWatchdog();
-        this._tok++;
-        this.destroyHls();
-
-        let target = this._attemptIdx;
-        if (!this._manual && a.kind === "native" && !this._stallEscalated) {
-            const idx = this._attempts.findIndex(function (x) { return x.kind === "hls" && x.url === a.url; });
-            if (idx >= 0) {
-                this._stallEscalated = true;
-                this._stallFallback  = this._attemptIdx;
-                target = idx;
-            }
-        }
-        const action = target === this._attemptIdx
-            ? "restarting " + a.label
-            : "switching to " + this._attempts[target].label;
-        const note = a.label + " froze at " + Math.round(this.video.currentTime || 0) + "s (" +
-                     Math.round(stalledMs / 1000) + "s without progress) — " + action;
-        this._diag.push(note);
-        _logPlaybackEvent(note + (this._contentKey ? "  [" + this._contentKey + "]" : ""));
-
-        this._msg(I18n.t('player.reconnecting'));
-        this._attemptIdx = target;
-        const self = this, tok = this._tok;
-        setTimeout(function () {
-            if (gen === self._gen && tok === self._tok) self._runAttempt(gen);
-        }, 500);
-    }
-
     _playNative(gen, tok, url) {
         if (!this._alive(gen, tok)) return;
         const self = this;
         const onMeta    = function () { if (self._alive(gen, tok) && self.video.videoWidth) self._res = self.video.videoWidth + "×" + self.video.videoHeight; };
-        const onError   = function () { if (self._alive(gen, tok)) self._next(gen, "Native: " + _mediaErrText(self.video.error)); };
+        const onError   = function () { if (self._alive(gen, tok)) self._fail(gen, "Native: " + _mediaErrText(self.video.error)); };
         const onCarry   = function () {
             const p = self._carryPos, d = self.video.duration;
             if (!self._alive(gen, tok) || !(p > 0) || !isFinite(d) || p >= d - 5) return;
@@ -796,7 +663,6 @@ class IPTVPlayer {
         this.video.src = url;
         this.video.load();
         this._play(gen, tok);
-        this._arm(gen, tok);
     }
 
     _playHls(gen, tok, url) {
@@ -805,25 +671,33 @@ class IPTVPlayer {
         this._loadHls(function () {
             if (!self._alive(gen, tok)) return;
             if (typeof Hls !== "undefined" && Hls.isSupported()) self._attachHls(gen, tok, url);
-            else self._next(gen, "HLS.js unsupported on this browser");
+            else self._fail(gen, "HLS.js is not supported on this TV");
         });
     }
 
     _attachHls(gen, tok, url) {
         this.destroyHls();
         const self = this;
-        /* Multiview runs up to four of these at once, where the normal 24s of
-           buffered video per stream is more memory than the TV will hand out —
-           the fourth tile then fails for a reason that looks like a network
-           problem. A 6s buffer is enough to ride out a hiccup on a live stream
-           and keeps four tiles inside budget. */
+        /* Buffer sizes by what is playing:
+             live      24s ahead is plenty at the live edge, and what has been
+                       played is let go after 30s (hls.js otherwise keeps it all
+                       for as long as the channel is on).
+             catch-up  a recording: a deeper buffer rides out a slow server,
+                       and pausing actually builds one.
+             light     Multiview runs up to four of these at once, where the
+                       normal buffers are more memory than the TV will hand
+                       out — the fourth tile then fails for a reason that looks
+                       like a network problem. */
         const buf = this._lightBuffer
-            ? { maxBufferLength: 6,  maxMaxBufferLength: 12 }
-            : { maxBufferLength: 24, maxMaxBufferLength: 60 };
+            ? { maxBufferLength: 6,  maxMaxBufferLength: 12,  backBufferLength: 6,  maxBufferSize: 20e6 }
+            : this._kind === "live"
+            ? { maxBufferLength: 24, maxMaxBufferLength: 60,  backBufferLength: 30, maxBufferSize: 60e6 }
+            : { maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 20, maxBufferSize: 120e6 };
         this.hls = new Hls({
             enableWorker: false, debug: false,
             startPosition: this._carryPos > 0 ? this._carryPos : -1,
             maxBufferLength: buf.maxBufferLength, maxMaxBufferLength: buf.maxMaxBufferLength,
+            backBufferLength: buf.backBufferLength, maxBufferSize: buf.maxBufferSize,
             manifestLoadingTimeOut: 8000, manifestLoadingMaxRetry: 1,
             levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3
         });
@@ -857,10 +731,9 @@ class IPTVPlayer {
             if (!self._alive(gen, tok) || !data || !data.fatal) return;
             let d = data.details || data.type || "fatal error";
             if (data.reason) d += " (" + data.reason + ")";
-            self._next(gen, "HLS: " + d);
+            self._fail(gen, "HLS.js: " + d);
         });
         this._watchStart(gen, tok);
-        this._arm(gen, tok);
     }
 
     // ── Audio tracks ────────────────────────────────────────────────────────────
@@ -869,7 +742,7 @@ class IPTVPlayer {
     //   • hls.js  — alternate renditions declared in the HLS manifest. Reliable.
     //   • native  — video.audioTracks. Part of the HTML5 spec but NOT implemented
     //     by upstream Blink, so on most webOS builds a multi-audio MP4/MKV played
-    //     on the native tier exposes nothing here and the list comes back empty.
+    //     on the TV's decoder exposes nothing here and the list comes back empty.
     //     Feature-detected rather than assumed; see _hasNativeAudioTracks().
     listAudioTracks() {
         const out = [];
@@ -967,9 +840,8 @@ class IPTVPlayer {
 
     _audioSwitchHint() {
         // hls.js does the switch in software, so it works where the platform
-        // decoder won't — worth pointing at when the native path refuses.
-        const hasHlsTier = (this._attempts || []).some(function (a) { return a.kind === "hls"; });
-        return hasHlsTier
+        // decoder won't — worth pointing at when choosing it would help.
+        return this._hlsWouldHelp()
             ? I18n.t('audio.ignored_hls')
             : I18n.t('audio.ignored');
     }
@@ -979,8 +851,11 @@ class IPTVPlayer {
         return !!(at && typeof at.length === "number");
     }
 
-    _hasTier(kind) {
-        return (this._attempts || []).some(function (a) { return a.kind === kind; });
+    /* True when choosing HLS.js in Settings → Player would read this stream's
+       tracks in software: a live or catch-up HLS stream now playing on the
+       TV's decoder. Movies and series have no player to choose. */
+    _hlsWouldHelp() {
+        return this._kind !== "vod" && !this.hls && _isHlsUrl(this._url);
     }
 
     // Why the audio list may be empty — surfaced in the menu so the user isn't
@@ -988,7 +863,7 @@ class IPTVPlayer {
     audioUnavailableReason() {
         if (this.hls) return I18n.t('audio.one_stream');
         if (!this._hasNativeAudioTracks()) {
-            return this._hasTier("hls")
+            return this._hlsWouldHelp()
                 ? I18n.t('audio.cant_list_hls')
                 : I18n.t('audio.cant_list');
         }
@@ -1248,8 +1123,8 @@ class IPTVPlayer {
     }
     // External subtitle files (from the Xtream panel, later OpenSubtitles).
     // Each is fetched once, converted to VTT and kept as a blob so it survives
-    // _resetVideo() wiping the <track> elements — otherwise falling back to
-    // another engine silently destroyed every external subtitle for good.
+    // _resetVideo() wiping the <track> elements — otherwise a reconnect
+    // silently destroyed every external subtitle for good.
     addExternalSubs(list) {
         if (!list || !list.length) return;
         const self = this;
@@ -1368,7 +1243,7 @@ class IPTVPlayer {
                 requested: this._extSubsRequested || 0,
                 failed:    this._extSubsFailed || 0
             }, {
-                hasHlsTier: this._hasTier("hls"),
+                hlsWouldHelp: this._hlsWouldHelp(),
                 hasOpenSubtitles: typeof OpenSubtitles !== "undefined" && OpenSubtitles.configured()
             });
         }
@@ -1379,17 +1254,16 @@ class IPTVPlayer {
     }
 
     tryLowestQuality() {
-        if (!this._urls) return;
-        /* play() resets the low-quality flag for "new" content and reads the
-           content key from its options — so the key is passed back in, or the
-           engine memory for this channel was lost on every YELLOW press. */
-        const key = this._contentKey;
-        this.play(this._urls, { key: key });
+        if (!this._url) return;
+        /* Same stream again, with hls.js held at its lowest level (the flag
+           survives play() because the URL is the same). The key and kind go
+           back in so the diagnostics and buffers stay right. */
+        this.play(this._url, { key: this._contentKey, kind: this._kind });
         this._lowQuality = true;
         this._flash(I18n.t('player.lowest_quality'));
     }
 
-    /* hls.js is ~400 KB and only needed when a stream reaches the HLS tier, so
+    /* hls.js is ~400 KB and only needed when a stream is played with it, so
        it loads on first use. One load for the whole page: the in-flight state
        used to live on each player, so Multiview's four tiles could each append
        their own copy of the script at the same moment. */

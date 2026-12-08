@@ -206,6 +206,7 @@ I18n.add('tr', {
     "player.cant_play": "Bu kanal oynatılamıyor",
     "player.press_ok_sound": "Ses için OK tuşuna basın",
     "player.reconnecting": "Yeniden bağlanıyor",
+    "player.err_how": "{player} ile oynatıldı, biçim {format}. Başka bir oynatıcı veya biçim denemek için Ayarlar → Oynatıcı'dan değiştirin.",
     "player.lowest_quality": "En düşük kalite",
 
     /* ── audio ── */
