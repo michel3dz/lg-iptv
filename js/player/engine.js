@@ -432,7 +432,6 @@ class IPTVPlayer {
         this._urls    = urls;   // original list, for replay (tryLowestQuality)
         this._carryPos = 0;     // see _keepPosition
         this._failedFirst = ""; // kind of the first attempt, once it has failed
-        this._failedFirstTimeout = false;   // ...and whether it only ran out of time
         this._everPlayed  = false;
         const gen = ++this._gen;
         this._tok++;
@@ -568,7 +567,6 @@ class IPTVPlayer {
         if (this._attemptIdx === 0 && !this._everPlayed) {
             const first = this._attempts[0];
             this._failedFirst = (first && first.kind) || "";
-            this._failedFirstTimeout = !!reason && /: (no data after|loaded but never started)/.test(reason);
         }
         this._attemptIdx++;
         this._runAttempt(gen);
@@ -586,21 +584,14 @@ class IPTVPlayer {
         if (this._playingSince && pos > 1 && isFinite(v.duration)) this._carryPos = pos;
     }
 
-    /* Stall watchdog — fires only if NOTHING loads (no data, no error). Auto only.
-       A movie or episode file on the native player gets longer than a live
-       channel: an Xtream server can take a while to open a big MKV, and giving
-       up at 12s sent those titles to the HLS tier — the panel's on-the-fly
-       HLS conversion, which on webOS 3 plays with constant stops. */
+    // Stall watchdog — fires only if NOTHING loads (no data, no error). Auto only.
     _arm(gen, tok) {
         this._clearWatchdog();
         if (this._manual) return;
         const self = this;
-        const a = this._attempts && this._attempts[this._attemptIdx];
-        const isLive = String(this._contentKey || "").indexOf("ch:") === 0;
-        const ms = (!isLive && a && a.engine === "native") ? 20000 : 12000;
         this._watchdog = setTimeout(function () {
-            if (self._alive(gen, tok)) self._next(gen, self._activeEngine + ": no data after " + (ms / 1000) + "s");
-        }, ms);
+            if (self._alive(gen, tok)) self._next(gen, self._activeEngine + ": no data after 12s");
+        }, 12000);
     }
 
     /* Data has arrived, so this is not a dead URL — but loaded is not playing.
@@ -673,14 +664,7 @@ class IPTVPlayer {
         this._stallFallback = -1;
         this._carryPos = 0;
         const a = this._attempts && this._attempts[this._attemptIdx];
-        /* A movie or episode that reached HLS.js only because the native
-           player ran out of time teaches nothing: the file plays natively on
-           this TV (other apps do it), and HLS.js here means the panel's live
-           HLS conversion with a small buffer — the "keeps stopping" series.
-           Neither the setting nor this title's memory is changed then. */
-        const vodTimeoutToHls = a && a.kind === "hls" && this._failedFirstTimeout &&
-                                _playerType(this._contentKey) === "vod";
-        if (a && !vodTimeoutToHls) _rememberEngine(this._contentKey, a.kind);
+        if (a) _rememberEngine(this._contentKey, a.kind);
         /* The engine tried first failed before ever playing and this one
            plays: make it the setting for this kind of content, so the next
            stream starts here instead of waiting through the same failure.
@@ -688,7 +672,7 @@ class IPTVPlayer {
            had been playing (that was a drop, not a wrong engine), and not for
            a live freeze rescue, which has its own slower rule. */
         if (a && this._primary && this._failedFirst && !this._everPlayed &&
-            a.kind !== this._failedFirst && !this._stallEscalated && !vodTimeoutToHls) {
+            a.kind !== this._failedFirst && !this._stallEscalated) {
             const type = _playerType(this._contentKey);
             _learnEngine(type, this._failedFirst, a.kind);
             this._diag.push("saved " + a.kind + " as the " + type + " player");
@@ -833,22 +817,13 @@ class IPTVPlayer {
            the fourth tile then fails for a reason that looks like a network
            problem. A 6s buffer is enough to ride out a hiccup on a live stream
            and keeps four tiles inside budget. */
-        /* A movie or episode gets a deeper buffer than a live channel: 24s
-           ahead was all HLS.js ever fetched, so pausing to "let it buffer"
-           bought 24 seconds and the stops came straight back. What has already
-           been played is let go (backBufferLength), which hls.js otherwise
-           keeps for the whole film — the memory the deeper buffer needs. */
-        const isLive = String(this._contentKey || "").indexOf("ch:") === 0;
         const buf = this._lightBuffer
-            ? { maxBufferLength: 6,  maxMaxBufferLength: 12, backBufferLength: 6,  maxBufferSize: 20e6 }
-            : isLive
-            ? { maxBufferLength: 24, maxMaxBufferLength: 60, backBufferLength: 30, maxBufferSize: 60e6 }
-            : { maxBufferLength: 60, maxMaxBufferLength: 120, backBufferLength: 20, maxBufferSize: 120e6 };
+            ? { maxBufferLength: 6,  maxMaxBufferLength: 12 }
+            : { maxBufferLength: 24, maxMaxBufferLength: 60 };
         this.hls = new Hls({
             enableWorker: false, debug: false,
             startPosition: this._carryPos > 0 ? this._carryPos : -1,
             maxBufferLength: buf.maxBufferLength, maxMaxBufferLength: buf.maxMaxBufferLength,
-            backBufferLength: buf.backBufferLength, maxBufferSize: buf.maxBufferSize,
             manifestLoadingTimeOut: 8000, manifestLoadingMaxRetry: 1,
             levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3
         });
