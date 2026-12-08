@@ -25,3 +25,5 @@ html.no-flex-gap .modal-btns > * + *{margin-left:0.75rem}
 html[lang="hi"] *:not(svg):not(path){font-family:'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', 'Lohit Devanagari', 'LG Display', sans-serif!important}
 html.plat-legacy *, html.plat-legacy *::before, html.plat-legacy *::after{-webkit-transition:none!important;transition:none!important;-webkit-animation:none!important;animation:none!important}
 html.plat-legacy .vod-spinner{-webkit-animation:vodSpin 0.8s linear infinite!important;animation:vodSpin 0.8s linear infinite!important}
+html.plat-chromium-38 *{text-overflow:clip!important}
+html.plat-chromium-38 .epg-desc{display:block;line-height:1.4;max-height:calc(2.8em - 2px)}

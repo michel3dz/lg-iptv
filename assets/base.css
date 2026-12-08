@@ -141,3 +141,19 @@ html.plat-legacy .vod-spinner {
     -webkit-animation: vodSpin 0.8s linear infinite !important;
     animation: vodSpin 0.8s linear infinite !important;
 }
+
+/* webOS 3 (Chromium 38) fonts have no "…": text-overflow and line-clamp
+   draw a fallback glyph that sits in the middle of the line. There, text
+   that doesn't fit is simply cut at the edge. */
+html.plat-chromium-38 * { text-overflow: clip !important; }
+/* Two lines without the clamp (display: block turns it off; Chromium 38 has
+   no `line-clamp: none`). It lays lines out at a whole number of pixels, the
+   line-height rounded down, so a plain 2 × line-height box ran up to 2px into
+   the third line and showed the tops of its accents. The 2px taken off keep
+   the box above the third line; the extra line-height keeps the second line's
+   descenders inside what is left. */
+html.plat-chromium-38 .epg-desc {
+    display: block;
+    line-height: 1.4;
+    max-height: calc(2.8em - 2px);
+}
