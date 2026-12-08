@@ -565,6 +565,16 @@ body.livetv-fs #fs-osd { font-size: 1.25rem; }
     transform: translate(-50%, -50%) scale(1);
 }
 
+/* The bar as a focus stop: taller, with the thumb showing (accent edge) and
+   the time it points at in white (it follows the preview while moving). */
+#osd-progress-wrap.seek-focus #osd-seek-track { height: 0.5rem; }
+#osd-progress-wrap.seek-focus #osd-seek-thumb {
+    -webkit-transform: translate(-50%, -50%) scale(1.4);
+    transform: translate(-50%, -50%) scale(1.4);
+    border: 2px solid var(--accent);
+}
+#osd-progress-wrap.seek-focus #osd-time-cur { color: #fff; }
+
 /* ── Controls row ─────────────────────────────────────────────────── */
 #osd-controls {
     display: flex;
@@ -640,13 +650,16 @@ body.livetv-fs #fs-osd { font-size: 1.25rem; }
     pointer-events: none;
     -webkit-transition: opacity 0.2s ease; transition: opacity 0.2s ease;
 }
-/* The pill is the default action while it is up, so it carries the accent —
-   there is no focus ring to move onto it, OK simply goes there. */
+/* Up but not focused (the controls have the focus): dark with an accent
+   edge. Focused: the accent fill and a white ring — OK goes there. */
 #skip-pill.pill-visible {
     opacity: 1;
     pointer-events: auto;
     border-color: var(--accent);
+}
+#skip-pill.pill-visible.pill-focus {
     background: rgba(229,0,30,0.92);
+    border-color: #fff;
 }
 
 /* ══════════════════════════════════════════════════════════════════════════

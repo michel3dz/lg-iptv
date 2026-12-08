@@ -198,17 +198,30 @@
     }
 
     /* Called on every timeupdate, so it writes to the DOM only when the text
-       or visibility actually changes. */
+       or visibility actually changes.
+
+       The pill is a place the focus can be, like a button on the bar. It takes
+       the focus when it appears with the controls hidden (see "Skip intro",
+       press OK) and whenever the controls hide while it is up; with the
+       controls open it waits at the end of the row (RIGHT past the last
+       button), so it never steals a press meant for play/pause.
+
+       The countdown after the episode ends takes it even with the controls
+       open: playback is over, the pill says "OK to start now", and OK on the
+       play button would restart the episode instead. */
     function showPill(text, action) {
         var el = pill();
+        var appeared = !pillVisible();
         if (el.textContent !== text) el.textContent = text;
-        if (el.className !== 'pill-visible') el.className = 'pill-visible';
+        if (!el.classList.contains('pill-visible')) el.classList.add('pill-visible');
         pillAction = action;
+        if (!subsOpen && !pillFocus && ((appeared && !osdVisible()) || autoNextAt)) focusPill();
     }
 
     function hidePill() {
-        if (pillEl && pillEl.className) pillEl.className = '';
+        if (pillEl && pillEl.classList.contains('pill-visible')) pillEl.classList.remove('pill-visible');
         pillAction = null;
+        if (pillFocus) { pillFocus = false; paintFocus(); }
     }
 
     function firePill() {
@@ -248,7 +261,7 @@
         pillTimer = setInterval(refreshPill, 250);
     });
 
-    function pillVisible() { return !!(pillEl && pillEl.className === 'pill-visible' && pillAction); }
+    function pillVisible() { return !!(pillEl && pillEl.classList.contains('pill-visible') && pillAction); }
 
     /* ── Resume position + save progress (Continue Watching) ─────────────── */
     function seekToResume() {
@@ -311,7 +324,11 @@
         osdTimer = setTimeout(hideOsd, 4000);
     }
     function hideOsd() {
-        if (osd && !video.paused) osd.classList.add('osd-hidden');
+        if (!osd || video.paused) return;
+        if (seekPreview >= 0) commitSeek();
+        osd.classList.add('osd-hidden');
+        /* With the bar gone, OK goes back to the pill if one is up. */
+        if (pillVisible() && !pillFocus && !subsOpen) focusPill();
     }
     function osdVisible() { return osd && !osd.classList.contains('osd-hidden'); }
 
@@ -352,10 +369,70 @@
     var focusIdx = focusRow.indexOf(document.getElementById('ctrl-play'));
     if (focusIdx < 0) focusIdx = 0;
 
+    /* Where the focus is: a button of focusRow (focusIdx), the progress bar
+       (seekFocus) or the skip pill (pillFocus). Three rows, top to bottom:
+       BACK button / progress bar / controls; the pill sits after the last
+       control. */
+    var seekFocus = false, pillFocus = false;
+    var progressWrap = document.getElementById('osd-progress-wrap');
+
     function paintFocus() {
+        var onRow = !seekFocus && !pillFocus;
         focusRow.forEach(function (el, i) {
-            el.classList.toggle('tv-focus-visible', i === focusIdx);
+            el.classList.toggle('tv-focus-visible', onRow && i === focusIdx);
         });
+        if (progressWrap) progressWrap.classList.toggle('seek-focus', seekFocus);
+        if (pillEl) pillEl.classList.toggle('pill-focus', pillFocus);
+    }
+
+    /* The pill takes the focus from wherever it was, the bar included — left
+       set, the bar stayed painted under the pill and leaving the pill landed
+       back on a bar that was no longer on screen. */
+    function focusPill() { pillFocus = true; seekFocus = false; paintFocus(); }
+
+    /* The bar only takes focus on something with a length: a live stream
+       has nothing to move along. */
+    function seekable() { return isFinite(video.duration) && video.duration > 0; }
+
+    function lastVisibleIdx() {
+        for (var i = focusRow.length - 1; i >= 0; i--) if (focusRow[i].style.display !== 'none') return i;
+        return focusIdx;
+    }
+
+    /* ── Moving along the progress bar ──────────────────────────────────────
+       As on Netflix or YouTube: LEFT/RIGHT move a preview of the position
+       (the bar and the time follow it), and the jump happens once the keys
+       stop for a moment, or at once on OK. One seek instead of one per press
+       matters here: every seek on the TV's decoder throws the buffer away and
+       starts the download again. Holding the key speeds it up. */
+    var seekPreview = -1, seekCommitTimer = null, seekLastKey = 0, seekRun = 0;
+    var SEEK_COMMIT_MS = 800;
+
+    function seekStep(dir) {
+        if (!seekable()) return;
+        var now = Date.now();
+        seekRun = (now - seekLastKey < 450) ? seekRun + 1 : 0;
+        seekLastKey = now;
+        var step = seekRun < 6 ? 10 : seekRun < 16 ? 30 : 60;
+        var from = seekPreview >= 0 ? seekPreview : video.currentTime;
+        seekPreview = Math.max(0, Math.min(video.duration - 1, from + dir * step));
+        updateProgress();
+        clearTimeout(seekCommitTimer);
+        seekCommitTimer = setTimeout(commitSeek, SEEK_COMMIT_MS);
+    }
+
+    function commitSeek() {
+        clearTimeout(seekCommitTimer); seekCommitTimer = null;
+        if (seekPreview < 0) return;
+        var t = seekPreview;
+        seekPreview = -1;
+        if (seekable()) video.currentTime = t;
+        updateProgress();
+    }
+
+    function cancelSeekPreview() {
+        clearTimeout(seekCommitTimer); seekCommitTimer = null;
+        seekPreview = -1;
     }
 
     /* Move along the control row, skipping anything currently hidden — the
@@ -363,10 +440,11 @@
        Without the skip the ring would land on an invisible control and the row
        would appear to have a gap in it. */
     function stepFocus(dir) {
+        var lo = backBtn ? 1 : 0;      // the BACK button is its own row, above
         var i = focusIdx;
         do { i += dir; }
-        while (i >= 0 && i < focusRow.length && focusRow[i].style.display === 'none');
-        if (i >= 0 && i < focusRow.length) { focusIdx = i; paintFocus(); }
+        while (i >= lo && i < focusRow.length && focusRow[i].style.display === 'none');
+        if (i >= lo && i < focusRow.length) { focusIdx = i; paintFocus(); }
     }
 
     /* play() returns nothing before Chromium 50, so `.play().catch` threw on
@@ -379,6 +457,7 @@
     }
     function seek(delta) {
         if (!isFinite(video.duration)) return;
+        cancelSeekPreview();
         video.currentTime = Math.max(0, Math.min(video.duration, video.currentTime + delta));
     }
     function toggleFullscreen() {
@@ -1060,10 +1139,12 @@
         if (!osdVisible()) return;
         var d = video.duration;
         if (!isFinite(d) || d <= 0) return;
-        var pct = (video.currentTime / d) * 100;
+        /* While moving along the bar, it shows where the jump will land. */
+        var t = seekPreview >= 0 ? seekPreview : video.currentTime;
+        var pct = (t / d) * 100;
         if (fill)  fill.style.width = pct + '%';
         if (thumb) thumb.style.left = pct + '%';
-        if (curEl) curEl.textContent = fmt(video.currentTime);
+        if (curEl) curEl.textContent = fmt(t);
         if (durEl) durEl.textContent = fmt(d);
         if (buf && video.buffered && video.buffered.length) {
             buf.style.width = ((video.buffered.end(video.buffered.length - 1) / d) * 100) + '%';
@@ -1081,8 +1162,22 @@
 
     /* ── Click support (touch / pointer TVs) ─────────────────────────────── */
     focusRow.forEach(function (el, i) {
-        el.addEventListener('click', function () { focusIdx = i; paintFocus(); activate(el); showOsd(); });
+        el.addEventListener('click', function () {
+            seekFocus = false; pillFocus = false; focusIdx = i; paintFocus(); activate(el); showOsd();
+        });
     });
+    /* The Magic Remote's pointer: click on the bar to jump there. */
+    var seekTrack = document.getElementById('osd-seek-track');
+    if (seekTrack) {
+        seekTrack.addEventListener('click', function (e) {
+            if (!seekable()) return;
+            var r = seekTrack.getBoundingClientRect();
+            if (!r.width) return;
+            cancelSeekPreview();
+            video.currentTime = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * video.duration;
+            showOsd();
+        });
+    }
 
     /* ── D-pad ───────────────────────────────────────────────────────────── */
     window.addEventListener('keydown', function (e) {
@@ -1110,11 +1205,9 @@
            the next one anyway is the annoying part of autoplay. */
         if (autoNextAt && kc !== KEY.ENTER) { cancelAutoNext(); hidePill(); }
 
-        /* While a pill is up and the controls are hidden, OK belongs to the
-           pill — that is the whole interaction: see "Skip intro", press OK.
-           With the OSD open the control row owns OK instead, so the pill can
-           never steal a press meant for play/pause. */
-        if (kc === KEY.ENTER && pillVisible() && !osdVisible()) {
+        /* OK on the focused pill skips — that is the whole interaction: see
+           "Skip intro", press OK. */
+        if (kc === KEY.ENTER && pillFocus && pillVisible()) {
             e.preventDefault();
             firePill();
             return;
@@ -1132,19 +1225,53 @@
         if (!isNav) return;
         e.preventDefault();
 
+        var playI = focusRow.indexOf(document.getElementById('ctrl-play'));
+
+        /* From the pill, any arrow but RIGHT goes to the controls. */
+        if (pillFocus && pillVisible()) {
+            if (kc === KEY.RIGHT) return;
+            pillFocus = false;
+            if (kc === KEY.LEFT) focusIdx = lastVisibleIdx();
+            else if (playI >= 0) focusIdx = playI;
+            showOsd(); paintFocus();
+            return;
+        }
+        pillFocus = false;
+
         // First press while hidden just reveals the OSD
         if (!osdVisible()) { showOsd(); paintFocus(); return; }
         showOsd();
 
+        if (seekFocus) {
+            if (!seekable()) { seekFocus = false; paintFocus(); return; }
+            if (kc === KEY.LEFT)       { seekStep(-1); }
+            else if (kc === KEY.RIGHT) { seekStep(1); }
+            else if (kc === KEY.ENTER) { if (seekPreview >= 0) commitSeek(); else togglePlay(); }
+            else {
+                commitSeek();
+                seekFocus = false;
+                if (kc === KEY.UP && backBtn) focusIdx = 0;
+                paintFocus();
+            }
+            return;
+        }
+
+        var onBack = backBtn && focusIdx === 0;
         if (kc === KEY.LEFT) {
-            stepFocus(-1);
+            if (!onBack) stepFocus(-1);
         } else if (kc === KEY.RIGHT) {
-            stepFocus(1);
+            if (onBack) return;
+            if (focusIdx === lastVisibleIdx() && pillVisible()) focusPill();
+            else stepFocus(1);
         } else if (kc === KEY.UP) {
-            if (backBtn) { focusIdx = 0; paintFocus(); }
+            if (onBack) return;
+            if (seekable()) seekFocus = true;
+            else if (backBtn) focusIdx = 0;
+            paintFocus();
         } else if (kc === KEY.DOWN) {
-            var playI = focusRow.indexOf(document.getElementById('ctrl-play'));
-            if (playI >= 0) { focusIdx = playI; paintFocus(); }
+            if (onBack && seekable()) { seekFocus = true; if (playI >= 0) focusIdx = playI; }
+            else if (playI >= 0 && onBack) focusIdx = playI;
+            paintFocus();
         } else if (kc === KEY.ENTER) {
             activate(focusRow[focusIdx]);
         }
