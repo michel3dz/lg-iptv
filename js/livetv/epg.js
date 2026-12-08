@@ -452,7 +452,17 @@ function parseXMLTV(text, keepFrom, keepTo) {
         const t = /<title\b[^>]*>([\s\S]*?)<\/title>/.exec(m[2]);
         const d = /<desc\b[^>]*>([\s\S]*?)<\/desc>/.exec(m[2]);
         let desc = d ? _xmlText(d[1]).trim() : "";
-        if (desc.length > XMLTV_DESC_MAX) desc = desc.slice(0, XMLTV_DESC_MAX - 1) + "…";
+        /* Cut at the last whole word, without an ellipsis: webOS 3 fonts have
+           no "…", and the fallback glyph sits in the middle of the line. */
+        if (desc.length > XMLTV_DESC_MAX) {
+            desc = desc.slice(0, XMLTV_DESC_MAX);
+            const sp = desc.search(/\s\S*$/);
+            if (sp > XMLTV_DESC_MAX * 0.6) desc = desc.slice(0, sp);
+            /* A hard cut can split an emoji's surrogate pair. */
+            else desc = desc.replace(/[\uD800-\uDBFF]$/, "");
+            desc = desc.replace(/[\s,;:.…–—-]+$/, "");
+            if (desc && !/[!?]$/.test(desc)) desc += ".";
+        }
         (programmes[chId] || (programmes[chId] = [])).push({
             title: t ? _xmlText(t[1]).trim() : "",
             description: desc,
