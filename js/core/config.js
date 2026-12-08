@@ -194,7 +194,51 @@ window.Config = (function () {
                encodeURIComponent(id) + '.' + (ext || 'mp4');
     }
 
-    function liveUrl(cfg, id)         { return streamUrl(cfg, 'live',   id, 'm3u8'); }
+    /* ── Live stream format ──────────────────────────────────────────────────
+       Xtream serves every live channel in two official formats: HLS (.m3u8)
+       and MPEG-TS (.ts). Which one is used is the user's choice in Settings →
+       Player; it is never switched behind their back. With no choice made yet
+       the default comes from the account itself: the login reply lists the
+       formats the line may use (user_info.allowed_output_formats), so HLS is
+       the default when it is allowed, or when the list is not known yet, and
+       MPEG-TS otherwise. Catch-up is a recording of a live channel and uses
+       the same format. */
+    var KEY_LIVE_FORMAT     = 'iptv_live_format';            // 'm3u8' | 'ts' (unset = default)
+    var KEY_ALLOWED_FORMATS = 'iptv_allowed_formats:';       // + scope → ['m3u8', 'ts']
+    var LIVE_FORMATS        = ['m3u8', 'ts'];
+
+    /* Called with the login reply wherever one is read. Only a well-formed
+       list is kept; anything else leaves the previous one alone. */
+    function rememberAllowedFormats(cfg, userInfo) {
+        var list = userInfo && userInfo.allowed_output_formats;
+        if (!cfg || !Array.isArray(list)) return;
+        var out = [];
+        for (var i = 0; i < list.length; i++) {
+            var f = String(list[i] || '').toLowerCase();
+            if (LIVE_FORMATS.indexOf(f) !== -1 && out.indexOf(f) === -1) out.push(f);
+        }
+        if (out.length) Store.set(KEY_ALLOWED_FORMATS + scope(cfg), out);
+    }
+    function allowedFormats(cfg) {
+        var v = cfg ? Store.get(KEY_ALLOWED_FORMATS + scope(cfg), null) : null;
+        return Array.isArray(v) ? v : [];
+    }
+    function defaultLiveFormat(cfg) {
+        var allowed = allowedFormats(cfg);
+        return (!allowed.length || allowed.indexOf('m3u8') !== -1) ? 'm3u8' : 'ts';
+    }
+    /* The stored choice, or '' when the user has not made one. */
+    function liveFormatSetting() {
+        var v = Store.getRaw(KEY_LIVE_FORMAT, '');
+        return LIVE_FORMATS.indexOf(v) !== -1 ? v : '';
+    }
+    function setLiveFormat(v) {
+        if (LIVE_FORMATS.indexOf(v) !== -1) Store.setRaw(KEY_LIVE_FORMAT, v);
+        else Store.remove(KEY_LIVE_FORMAT);
+    }
+    function liveFormat(cfg) { return liveFormatSetting() || defaultLiveFormat(cfg); }
+
+    function liveUrl(cfg, id)         { return streamUrl(cfg, 'live',   id, liveFormat(cfg)); }
     function movieUrl(cfg, id, ext)   { return streamUrl(cfg, 'movie',  id, ext || 'mp4'); }
     function episodeUrl(cfg, id, ext) { return streamUrl(cfg, 'series', id, ext || 'mp4'); }
 
@@ -241,6 +285,9 @@ window.Config = (function () {
         normaliseServerUrl: normaliseServerUrl,
         base: base, auth: auth, apiUrl: apiUrl,
         liveUrl: liveUrl, movieUrl: movieUrl, episodeUrl: episodeUrl,
+        LIVE_FORMATS: LIVE_FORMATS, liveFormat: liveFormat, liveFormatSetting: liveFormatSetting,
+        setLiveFormat: setLiveFormat, defaultLiveFormat: defaultLiveFormat,
+        allowedFormats: allowedFormats, rememberAllowedFormats: rememberAllowedFormats,
         absUrl: absUrl, candidateUrls: candidateUrls
     };
 }());

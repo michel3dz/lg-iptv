@@ -89,11 +89,9 @@
     if (titleEl) titleEl.textContent = title || '';
 
     /* ── Start playback ──────────────────────────────────────────────────── */
-    /* Catch-up passes an array of candidate timeshift URLs in meta.urls so the
-       player can fall back across endpoint formats; VOD passes a single url. */
-    var playArg = (meta && meta.urls && meta.urls.length) ? meta.urls : url;
-    if ((url || (meta && meta.urls && meta.urls.length)) && window.player && typeof player.play === 'function') {
-        player.play(playArg, { key: (meta && meta.key) || '' });
+    /* One URL for everything this page plays — movie, episode or catch-up. */
+    if (url && window.player && typeof player.play === 'function') {
+        player.play(url, { key: (meta && meta.key) || '' });
     } else {
         var msg = document.getElementById('player-msg');
         if (msg) { msg.textContent = I18n.t('player.nothing'); msg.style.display = 'flex'; }

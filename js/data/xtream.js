@@ -69,6 +69,7 @@ async function xtreamLogin(cfg) {
             /* Remember the winner so the next launch starts here instead of
                walking the list again. */
             Store.set(Config.KEY_RESOLVED, url);
+            Config.rememberAllowedFormats(probe, result.user_info);
             return { cfg: probe, data: result };
         } catch (_) {}
     }
@@ -149,25 +150,21 @@ function xtreamFormatTimeshiftStart(date) {
            ':' + _ts2(date.getHours()) + '-' + _ts2(date.getMinutes());
 }
 
-/* Candidate catch-up (timeshift) playback URLs for a past programme, in
-   priority order so the player can walk the list until one plays — different
-   panels expose different endpoints. `start` is the programme's start Date;
-   `durationMin` is its length in minutes. */
-function xtreamBuildTimeshiftURLs(cfg, streamId, start, durationMin) {
+/* The catch-up (timeshift) URL for a past programme, in the documented path
+   form /timeshift/user/pass/duration/start/id.<format>, in the live format
+   chosen in Settings (catch-up is a recording of a live channel). One URL:
+   there is no second endpoint to fall back on. `start` is the programme's
+   start Date; `durationMin` is its length in minutes. */
+function xtreamBuildTimeshiftURL(cfg, streamId, start, durationMin) {
     const baseUrl  = _xtBase(cfg);
     const u        = encodeURIComponent(cfg.username);
     const p        = encodeURIComponent(cfg.password);
     const id       = encodeURIComponent(streamId);
     const dur      = Math.max(1, Math.round(durationMin));
     const startStr = xtreamFormatTimeshiftStart(start);
-    return [
-        // Path style — colon kept literal (a valid path char; panels that don't
-        // url-decode path segments reject %3A).
-        `${baseUrl}/timeshift/${u}/${p}/${dur}/${startStr}/${id}.m3u8`,
-        // Query style — colon encoded, which is correct for a query value.
-        `${baseUrl}/streaming/timeshift.php?username=${u}&password=${p}` +
-            `&stream=${id}&start=${encodeURIComponent(startStr)}&duration=${dur}`
-    ];
+    // The colon in the start time is kept literal: it is a valid path
+    // character, and panels that don't url-decode path segments reject %3A.
+    return `${baseUrl}/timeshift/${u}/${p}/${dur}/${startStr}/${id}.${Config.liveFormat(cfg)}`;
 }
 
 function xtreamBuildLiveURL(cfg, streamId) {

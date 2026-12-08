@@ -521,24 +521,23 @@
 
         var s = epgStart(e), en = epgEnd(e);
         var durMin = Math.max(1, Math.round((en - s) / 60000));
-        var urls = xtreamBuildTimeshiftURLs(cfg, streamId, new Date(s), durMin);
+        var url = xtreamBuildTimeshiftURL(cfg, streamId, new Date(s), durMin);
         var title = (chName || '') + ' · ' + (decode(e.title) || '');
         /* Same one-shot pairing the VOD path uses — see player-vod.js. */
         var token = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
         /* Through Store: a full storage quota makes room by dropping a cache,
            rather than failing the write and handing the player the previous
-           play's metadata (which it then rightly rejects, losing the second
-           timeshift URL to fall back on). */
-        Store.setRaw('iptv_play_url', urls[0]);
+           play's metadata (which it then rightly rejects). */
+        Store.setRaw('iptv_play_url', url);
         Store.setRaw('iptv_play_title', title);
         Store.set('iptv_play_meta', {
-            url: urls[0], token: token, urls: urls, type: 'catchup', name: title, icon: chIcon || '',
+            url: url, token: token, type: 'catchup', name: title, icon: chIcon || '',
             /* The OSD title is "Channel · Programme", which matches nothing
                on OpenSubtitles. Search for the programme alone. */
             search_name: decode(e.title) || ''
         });
         window.location.href = '../pages/player.html?t=' + encodeURIComponent(token) +
-                               '&url=' + encodeURIComponent(urls[0]) +
+                               '&url=' + encodeURIComponent(url) +
                                '&title=' + encodeURIComponent(title);
     }
 

@@ -425,6 +425,7 @@
                     if (ui && Number(ui.auth) === 1) {
                         var status = String(ui.status || 'Active');
                         if (/expired|banned|disabled/i.test(status)) { accountIssue = status; reportFailure(); return; }
+                        Config.rememberAllowedFormats({ type: 'xtream', server_url: url, username: username }, ui);
                         connectSuccess(url);
                         return;
                     }
