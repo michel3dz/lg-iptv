@@ -938,6 +938,16 @@
                     'Format and player from Player; movies and series always play natively'));
             } catch (e) {}
         }
+        /* One line per stream played: download speed against the video's own
+           bitrate, stalls, first picture — written by player/netstats.js, so a
+           stutter can be checked after watching, without GREEN open. */
+        var sessions = load('iptv_playback_sessions', null);
+        if (Array.isArray(sessions)) sessions = sessions.filter(function (r) { return r && typeof r === 'object'; });
+        if (Array.isArray(sessions) && sessions.length && typeof PlaybackStats !== 'undefined') {
+            list.appendChild(diagBlock('Playback sessions', sessions.map(function (r) {
+                return new Date(r.ts).toLocaleString() + '  ' + PlaybackStats.describe(r);
+            }).join('\n'), 'Newest first · ×1.0 = download as fast as the video plays; below that it must stall'));
+        }
         /* Live streams that dropped or froze mid-play and the reconnects,
            written by player/engine.js. Empty is the healthy state. */
         var plog = load('iptv_playback_log', null);

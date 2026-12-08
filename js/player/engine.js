@@ -126,6 +126,9 @@ class IPTVPlayer {
         this._watchTextTracks();
         this._primary = opts.keys !== false;
         if (this._primary) this._setupKeys();
+        /* Download and stall figures for GREEN and Settings → Diagnostics
+           (player/netstats.js). Main player only. */
+        this._stats = (this._primary && typeof PlaybackStats !== "undefined") ? new PlaybackStats(this.video) : null;
     }
 
     /* Releases the decoder but keeps the instance usable — play() afterwards
@@ -134,6 +137,7 @@ class IPTVPlayer {
        pipelines for a video that is no longer on screen, and the last tile of
        the grid would fail for no visible reason. */
     stop() {
+        if (this._stats) this._stats.end("stop");
         this._gen++;
         this._tok++;
         this._clearWatchdog();
@@ -147,6 +151,7 @@ class IPTVPlayer {
        these when it closes; leaving one attached keeps a hardware decode
        pipeline reserved, and the main player then can't start. */
     destroy() {
+        if (this._stats) this._stats.end("stop");
         this._gen++;                 // neutralise any in-flight start
         this._tok++;
         this._clearWatchdog();
@@ -327,10 +332,11 @@ class IPTVPlayer {
             "error   : " + (v.error ? _mediaErrText(v.error) : "—"),
             "lowQ    : " + (this._lowQuality ? "on" : "off"),
             "retries : " + (this._retries || 0) + "/" + RETRY_DELAYS_MS.length + "   freezes: " + (this._stalls || 0),
-            "log     : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—"),
+            "log     : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—")
+        ].concat(this._stats ? this._stats.lines() : []).concat([
             "",
             "(GREEN close · YELLOW lowest)"
-        ].join("\n");
+        ]).join("\n");
     }
 
     // ── Engine plumbing ─────────────────────────────────────────────────────────
@@ -451,6 +457,7 @@ class IPTVPlayer {
         this._kind       = kind;
         this._engine     = this._engineFor(url, kind);
         this._activeEngine = this._engine === "hls" ? "HLS.js" : "Native";
+        if (this._stats) this._stats.begin({ key: key, kind: kind, engine: this._activeEngine, format: this._formatLabel() });
         this._carryPos   = 0;      // see _keepPosition
         this._retries    = 0;
         this._everPlayed = false;
@@ -536,6 +543,7 @@ class IPTVPlayer {
         /* Stop the stream behind the error. A server that answers after the
            deadline would otherwise start the picture and sound under "Can't
            play", and a Multiview tile would keep the decoder it failed on. */
+        if (this._stats) this._stats.end("error");   // before the reset zeroes the decoder's counters
         this._resetVideo();
         this._showError();
     }
@@ -604,6 +612,7 @@ class IPTVPlayer {
         this._playingSince = Date.now();
         this._carryPos = 0;
         this._everPlayed = true;
+        if (this._stats) this._stats.playing();
         this._startStallWatch(this._gen, this._tok);
         if (typeof this.onPlaying === "function") this.onPlaying();
     }
@@ -701,6 +710,7 @@ class IPTVPlayer {
             manifestLoadingTimeOut: 8000, manifestLoadingMaxRetry: 1,
             levelLoadingMaxRetry: 2, fragLoadingMaxRetry: 3
         });
+        if (this._stats) this._stats.attachHls(this.hls);
         this.hls.attachMedia(this.video);
         this.hls.on(Hls.Events.MEDIA_ATTACHED,  function () { if (self._alive(gen, tok)) self.hls.loadSource(url); });
         this.hls.on(Hls.Events.MANIFEST_PARSED, function (ev, data) {
