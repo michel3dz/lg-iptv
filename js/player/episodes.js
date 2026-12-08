@@ -127,6 +127,13 @@ window.Episodes = (function () {
         return _resolvedIndex;
     }
 
+    /* Same as vod/detail.js panelBitrate: the panel's kbps, or 0. */
+    function _bitrate(info) {
+        var b = parseInt(info && info.bitrate, 10);
+        if (!(b > 0)) return 0;
+        return b > 200000 ? Math.round(b / 1000) : b;
+    }
+
     /* Build the same slim entries vod/detail.js builds, from a raw episode
        list, so both paths produce identical playlists. */
     function slimEpisodes(list) {
@@ -137,6 +144,7 @@ window.Episodes = (function () {
             out.push({
                 id:    ep.id,
                 ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
+                bitrate: _bitrate(ep.info),
                 num:   num,
                 title: ep.title || I18n.t('vod.episode_n', { n: num }),
                 subs:  (typeof Subs !== 'undefined') ? Subs.fromEpisode(ep, _cfg()) : { files: [], embedded: [], unknown: 0 }

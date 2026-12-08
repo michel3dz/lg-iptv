@@ -92,7 +92,8 @@
     /* One URL for everything this page plays — movie, episode or catch-up. */
     if (url && window.player && typeof player.play === 'function') {
         player.play(url, { key: (meta && meta.key) || '',
-                           kind: (meta && meta.type === 'catchup') ? 'catchup' : 'vod' });
+                           kind: (meta && meta.type === 'catchup') ? 'catchup' : 'vod',
+                           bitrate: (meta && meta.bitrate) || 0 });
     } else {
         var msg = document.getElementById('player-msg');
         if (msg) { msg.textContent = I18n.t('player.nothing'); msg.style.display = 'flex'; }
@@ -143,6 +144,7 @@
             subs_embedded: (e.subs && e.subs.embedded) || [],
             subs_unknown: (e.subs && e.subs.unknown) || 0,
             series_name: base.series_name || '',
+            bitrate: e.bitrate || 0,
             playlist: pl, playlist_index: idx,
             search_name: base.series_name || '',
             tmdb_id: base.tmdb_id || '', imdb_id: base.imdb_id || ''

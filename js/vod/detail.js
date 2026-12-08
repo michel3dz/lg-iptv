@@ -240,6 +240,7 @@ function lazyFetchVodInfo(item) {
             item._tmdb = info.tmdb_id || info.tmdb || '';
             item._imdb = info.imdb_id || info.imdb || '';
             item._year = yearOf(info) || yearOf(item) || '';
+            item._bitrate = panelBitrate(info) || panelBitrate(md);
             if (detailItem !== item) return item;
             if (info.plot || info.description) setText('vod-detail-plot', info.plot || info.description);
             if (info.cast)     { setText('vod-detail-cast', info.cast); document.getElementById('vod-detail-cast-row').style.display = ''; }
@@ -330,11 +331,21 @@ function epSubs(ep) {
     try { return Subs.fromEpisode(ep, cfg) || EMPTY_SUBS; } catch (e) { return EMPTY_SUBS; }
 }
 
+/* The bitrate Xtream declares for a file (episode or movie `info`), in kbps,
+   or 0. Panels report kbps; a value that only makes sense as bit/s is
+   converted. Only shown in the player's GREEN diagnostics. */
+function panelBitrate(info) {
+    var b = parseInt(info && info.bitrate, 10);
+    if (!(b > 0)) return 0;
+    return b > 200000 ? Math.round(b / 1000) : b;
+}
+
 function epEntry(ep) {
     var num = ep.episode_num != null ? ep.episode_num : '';
     return {
         id:    ep.id,
         ext:   ep.container_extension || (ep.info && ep.info.container_extension) || 'mp4',
+        bitrate: panelBitrate(ep.info),
         num:   num,
         title: ep.title || I18n.t('vod.episode_n', { n: num }),
         subs:  epSubs(ep)
@@ -385,6 +396,7 @@ function playEpisode(eps, idx, season, seriesName) {
         series_id: detailItem && detailItem.series_id,
         season: season, episode: item.num,
         subs: item.subs,
+        bitrate: item.bitrate || 0,
         series_name: seriesName,
         playlist: pl.list, playlist_index: pl.index,
         search_name: seriesName,
@@ -455,7 +467,9 @@ function startPlayback(meta) {
            title to look up — for an episode that's the SERIES name, not
            "Series · Episode", which matches nothing. */
         search_name: meta.search_name || meta.name || '',
-        year: meta.year || '', tmdb_id: meta.tmdb_id || '', imdb_id: meta.imdb_id || ''
+        year: meta.year || '', tmdb_id: meta.tmdb_id || '', imdb_id: meta.imdb_id || '',
+        /* The panel's kbps for the file, for the player's GREEN figures. */
+        bitrate: meta.bitrate || 0
     };
 
     Store.setRaw('iptv_play_url', url);
@@ -507,7 +521,8 @@ function startMovie(item) {
             subs: subs,
             search_name: titleOf(item),
             year: item._year || yearOf(item) || '',
-            tmdb_id: item._tmdb || '', imdb_id: item._imdb || ''
+            tmdb_id: item._tmdb || '', imdb_id: item._imdb || '',
+            bitrate: item._bitrate || 0
         };
     });
 }
@@ -530,7 +545,8 @@ function resumePlay(entry) {
             name: entry.name, icon: entry.icon,
             series_id: entry.series_id, season: entry.season, episode: entry.episode,
             resume: entry.pos || 0,
-            subs: subs
+            subs: subs,
+            bitrate: (!isEpisode && lookup._bitrate) || 0
         };
         if (extra) for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) m[k] = extra[k];
         return m;

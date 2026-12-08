@@ -39,7 +39,9 @@ function PlaybackStats(video) {
     window.addEventListener("beforeunload", function () { self.end("left"); });
 }
 
-/* A new stream. `info` = { key, kind, engine, format }. Ends the previous one. */
+/* A new stream. `info` = { key, kind, engine, format, bitrate } — bitrate
+   is what the Xtream panel declares for the file, in kbps (0 = unknown).
+   Ends the previous one. */
 PlaybackStats.prototype.begin = function (info) {
     this.end("next");
     var v = this.video, self = this;
@@ -62,6 +64,8 @@ PlaybackStats.prototype.begin = function (info) {
     this._lastCt = 0; this._lastBytes = -1; this._lastFrames = -1; this._clockSeen = false;
     this._dropBase = 0; this._lastDropped = 0;           // dropped frames of earlier pipelines
     this._loading = false;                               // the new source has started loading
+    this._nsSeen = false;                                // networkState ever said LOADING
+    this._maxAhead = 0;                                  // most seconds ever buffered ahead
     this._end = "";
 
     var watch = ["loadstart", "loadedmetadata", "loadeddata", "canplay", "playing",
@@ -188,15 +192,39 @@ PlaybackStats.prototype._tick = function () {
         this._lastBytes = b;
     }
     /* Native: how far ahead the download reached, sampled each second. An
-       interval counts only when the browser was downloading at both ends
-       (networkState LOADING) and the buffer moved forward continuously — a
-       full buffer, where the browser stops on purpose, says nothing about the
-       network, and a seek starts the count again. */
-    var end = this._bufferedEnd(), s = { t: now, end: end, loading: v.networkState === 2 };
+       interval counts only while the browser is downloading — a full buffer,
+       where it stops on purpose, says nothing about the network — and a seek
+       starts the count again.
+
+       "Downloading" is networkState LOADING where the pipeline reports it,
+       and an interval counts when it was LOADING at both ends. webOS's own
+       media pipeline never says LOADING, so there each interval is judged
+       from the buffer: growing faster than the video plays means
+       downloading; playing with little buffered (under half the most ever
+       seen, or 5 s) means the download can't keep up, which counts too;
+       not growing with plenty buffered is a full buffer, which doesn't, and
+       neither does a buffer that already reaches the end of the file. A
+       live stream arrives as it is broadcast, so every second of it playing
+       counts. */
+    var end = this._bufferedEnd();
+    if (v.networkState === 2) this._nsSeen = true;
     if (end < 0) { this._samples = []; return; }        // nothing buffered here: no starting point
-    var prev = this._samples[this._samples.length - 1];
-    if (jump || (prev && end < prev.end)) this._samples = [];
-    else if (prev && prev.loading && s.loading) {
+    var ahead = Math.max(0, end - ct);
+    if (ahead > this._maxAhead) this._maxAhead = ahead;
+    var prev = this._samples[this._samples.length - 1], loading, counts;
+    if (this._nsSeen) {
+        loading = v.networkState === 2;
+        counts = !!prev && prev.loading && loading;
+    } else {
+        var dur = v.duration, grew = prev ? end - prev.end : 0;
+        if (isFinite(dur) && dur > 0 && end >= dur - 0.5) loading = false;    // nothing left to download
+        else if (this.info && this.info.kind === "live" && !v.paused) loading = true;
+        else loading = grew > Math.max(0, moved) + 0.5 || (!v.paused && ahead < Math.max(5, this._maxAhead * 0.5));
+        counts = !!prev && loading;
+    }
+    var s = { t: now, end: end, loading: loading, counts: counts };
+    if (jump || (prev && end < prev.end)) { this._samples = []; s.counts = false; }
+    else if (counts) {
         this._fill.media += end - prev.end;
         this._fill.ms += now - prev.t;
     }
@@ -263,7 +291,31 @@ PlaybackStats.prototype._bitrateKbps = function (recent) {
         }
         return this._levelKbps();
     }
-    return this._rate.secs >= 5 ? Math.round(this._rate.bytes * 8 / this._rate.secs / 1000) : 0;
+    if (this._rate.secs >= 5) return Math.round(this._rate.bytes * 8 / this._rate.secs / 1000);
+    return this._panelKbps();
+};
+
+/* The bitrate the Xtream panel declares for this file, or 0. The fallback
+   on pipelines that don't count decoded bytes (webOS's own). */
+PlaybackStats.prototype._panelKbps = function () {
+    var b = this.info && Number(this.info.bitrate);
+    return b > 0 ? Math.round(b) : 0;
+};
+
+/* Where each figure comes from on this TV, for GREEN: what the pipeline
+   reports decides what can be measured, and a photo of this line says why a
+   figure is missing. */
+PlaybackStats.prototype._sources = function () {
+    var v = this.video;
+    if (this._isHls) return "hls.js segments";
+    var buffered = false;
+    try { buffered = v.buffered.length > 0; } catch (_) {}
+    var bytes = this._decodedBytes() >= 0 && this._rate.secs > 0;
+    var panel = this._panelKbps();
+    return "buffered " + (buffered ? "yes" : "no") +
+           "   networkState " + (this._nsSeen ? "yes" : "no (buffer judged)") +
+           "   decoded bytes " + (bytes ? "yes" : "no") +
+           "   panel bitrate " + (panel ? panel + " kbps" : "none");
 };
 
 /* The bitrate the playlist declares for the level playing (auto: the one
@@ -284,7 +336,7 @@ PlaybackStats.prototype._fillRate = function (recent) {
     if (!recent) return this._fill.ms >= 3000 ? this._fill.media / (this._fill.ms / 1000) : 0;
     var s = this._samples, media = 0, ms = 0;
     for (var i = 1; i < s.length; i++) {
-        if (s[i - 1].loading && s[i].loading) { media += s[i].end - s[i - 1].end; ms += s[i].t - s[i - 1].t; }
+        if (s[i].counts) { media += s[i].end - s[i - 1].end; ms += s[i].t - s[i - 1].t; }
     }
     return ms >= 2000 ? media / (ms / 1000) : 0;
 };
@@ -317,8 +369,11 @@ PlaybackStats.prototype.lines = function () {
         net = "now " + _kbps(sp.kbps) + "   avg " + _kbps(all.kbps) + "   stream " + _kbps(all.bitrate) +
               (level ? " (level " + level + ")" : "") + (est ? "   est " + est + " kbps" : "");
     } else {
-        net = (sp.kbps ? "≈ " + sp.kbps + " kbps" : "≈ ?") + "   stream " + _kbps(sp.bitrate) +
-              (v.networkState === 1 && ahead > 0 ? "   (idle: buffer full)" : "");
+        /* No "now" while the buffer is full and nothing downloads — most of
+           the time on a fast line — so the average is shown too. */
+        var src = sp.bitrate ? (this._rate.secs >= 5 ? "" : " (panel)") : "";
+        net = "now " + (sp.kbps ? "≈ " + sp.kbps + " kbps" : (ahead >= 5 ? "idle (buffered)" : "?")) +
+              "   avg " + (all.kbps ? "≈ " + all.kbps + " kbps" : "?") + "   stream " + _kbps(sp.bitrate) + src;
     }
     var dropped = this._droppedFrames();
     var stalled = this._stalledMs + (this._stallSince ? Date.now() - this._stallSince : 0);
@@ -328,7 +383,8 @@ PlaybackStats.prototype.lines = function () {
         "buffer  : " + (ahead < 0 ? "—" : ahead.toFixed(1) + "s ahead"),
         "stalls  : " + this._stalls + " (" + (stalled / 1000).toFixed(1) + "s waiting)   first picture " +
             (this._ttff ? (this._ttff / 1000).toFixed(1) + "s" : "—") + "   dropped " + (dropped < 0 ? "n/a" : dropped),
-        "events  : " + (this._events.length ? this._events.slice(-8).join(" · ") : "—")
+        "events  : " + (this._events.length ? this._events.slice(-8).join(" · ") : "—"),
+        "sources : " + this._sources()
     ];
 };
 

@@ -316,8 +316,12 @@ class IPTVPlayer {
         const v = this.video, frames = this._decodedFrames();
         const audio = this.listAudioTracks();
         const subs  = this.listSubtitles();
+        /* Network first: download speed is what a stutter report needs, and
+           the overlay can run long enough to leave the bottom off screen. */
         this._diagEl.textContent = [
-            "engine  : " + (this._activeEngine || "—") + "   " + this._engineWhy(),
+            "engine  : " + (this._activeEngine || "—") + "   " + this._engineWhy()
+        ].concat(this._stats ? this._stats.lines() : []).concat([
+            "",
             "res     : " + (v.videoWidth || 0) + "×" + (v.videoHeight || 0),
             "codec   : " + (this._codecs ? ((this._codecs.v || "?") + " / " + (this._codecs.a || "?")) : "n/a (native)"),
             "time    : " + (v.currentTime || 0).toFixed(1) + (isFinite(v.duration) ? " / " + v.duration.toFixed(1) : " (live)") + "   paused:" + v.paused + "   muted:" + v.muted + (this._autoMuted ? " (autoplay)" : ""),
@@ -332,8 +336,7 @@ class IPTVPlayer {
             "error   : " + (v.error ? _mediaErrText(v.error) : "—"),
             "lowQ    : " + (this._lowQuality ? "on" : "off"),
             "retries : " + (this._retries || 0) + "/" + RETRY_DELAYS_MS.length + "   freezes: " + (this._stalls || 0),
-            "log     : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—")
-        ].concat(this._stats ? this._stats.lines() : []).concat([
+            "log     : " + ((this._diag && this._diag.length) ? this._diag.join(" | ") : "—"),
             "",
             "(GREEN close · YELLOW lowest)"
         ]).join("\n");
@@ -433,7 +436,8 @@ class IPTVPlayer {
     /* Plays `url`. `opts.key` identifies the content (ch:… / m:… / e:…) for the
        diagnostics and the playback log; `opts.kind` is "live", "catchup" or
        "vod" — without it a ch: key means live and anything else a movie or
-       episode. */
+       episode. `opts.bitrate` is the panel's declared bitrate in kbps, for the
+       download figures in GREEN (player/netstats.js). */
     play(url, opts) {
         if (!url) return;
         url = String(url);
@@ -457,7 +461,9 @@ class IPTVPlayer {
         this._kind       = kind;
         this._engine     = this._engineFor(url, kind);
         this._activeEngine = this._engine === "hls" ? "HLS.js" : "Native";
-        if (this._stats) this._stats.begin({ key: key, kind: kind, engine: this._activeEngine, format: this._formatLabel() });
+        this._panelKbps  = (opts && opts.bitrate) || 0;
+        if (this._stats) this._stats.begin({ key: key, kind: kind, engine: this._activeEngine, format: this._formatLabel(),
+                                             bitrate: this._panelKbps });
         this._carryPos   = 0;      // see _keepPosition
         this._retries    = 0;
         this._everPlayed = false;
@@ -1266,9 +1272,9 @@ class IPTVPlayer {
     tryLowestQuality() {
         if (!this._url) return;
         /* Same stream again, with hls.js held at its lowest level (the flag
-           survives play() because the URL is the same). The key and kind go
-           back in so the diagnostics and buffers stay right. */
-        this.play(this._url, { key: this._contentKey, kind: this._kind });
+           survives play() because the URL is the same). The key, kind and panel
+           bitrate go back in so the diagnostics and buffers stay right. */
+        this.play(this._url, { key: this._contentKey, kind: this._kind, bitrate: this._panelKbps });
         this._lowQuality = true;
         this._flash(I18n.t('player.lowest_quality'));
     }
