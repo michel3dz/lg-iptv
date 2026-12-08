@@ -201,3 +201,41 @@ function _learnEngine(type, from, to) {
         localStorage.setItem(PLAYER_LEARNED_KEY, JSON.stringify(rec));
     } catch (_) {}
 }
+
+/* ── One-time repair (1.0.51) ────────────────────────────────────────────────
+   Up to 1.0.50 a movie or episode whose native start merely took longer than
+   12s fell through to HLS.js, and HLS.js was then saved as the VOD player —
+   for that title and for everything after it. On an Xtream panel that means
+   the panel's on-the-fly HLS conversion with a 24s buffer: series that keep
+   stopping however fast the connection is. Undo exactly that, once: the VOD
+   setting goes back to automatic when HLS.js got there by being LEARNED (a
+   choice made by hand in Settings has no learned record and is kept), and the
+   per-title memories that point at HLS.js are dropped. Live channels are not
+   touched. */
+(function _repairLearnedVodHls() {
+    var FLAG = "iptv_fix_vod_hls_1051";
+    try {
+        if (localStorage.getItem(FLAG)) return;
+        localStorage.setItem(FLAG, "1");
+
+        var rec = JSON.parse(localStorage.getItem(PLAYER_LEARNED_KEY) || "{}") || {};
+        var vodSet = localStorage.getItem(PLAYER_TYPE_KEYS.vod);
+        if (rec.vod && rec.vod.to === "hls" && vodSet === "hls") {
+            localStorage.setItem(PLAYER_TYPE_KEYS.vod, "auto");
+            delete rec.vod;
+            localStorage.setItem(PLAYER_LEARNED_KEY, JSON.stringify(rec));
+        } else if (vodSet === null && localStorage.getItem(PLAYER_PREF_KEY) === "last" &&
+                   localStorage.getItem(PLAYER_LAST_KEY) === "hls") {
+            /* Pre-1.0.50 "use the last engine", where the last one was HLS.js
+               because RED was pressed once — not a choice for every title. */
+            localStorage.setItem(PLAYER_TYPE_KEYS.vod, "auto");
+        }
+
+        var mem = _engineMemory(), changed = false;
+        for (var k in mem) {
+            if (Object.prototype.hasOwnProperty.call(mem, k) &&
+                _playerType(k) === "vod" && mem[k] === "hls") { delete mem[k]; changed = true; }
+        }
+        if (changed) localStorage.setItem(PLAYER_MEM_KEY, JSON.stringify(mem));
+    } catch (_) {}
+}());
