@@ -494,13 +494,12 @@
         });
     }());
 
-    /* ── Player panel: live TV and catch-up ──────────────────────────────────
-       Two choices, read and written through the same modules the player uses
-       (core/config.js for the format, core/playback.js for the player), so
-       Settings and playback never disagree. Nothing else writes them. hls.js
-       only plays HLS, so with MPEG-TS the player select shows the TV's player,
-       disabled, and the line under it says why. Movies and series have nothing
-       to choose: they always play the original file natively. */
+    /* ── Player panel: live TV ───────────────────────────────────────────────
+       One choice: player and stream format together, as the three
+       combinations that exist (hls.js only plays HLS). Catch-up follows it.
+       Read and written through the modules the player uses (core/config.js
+       for the format, core/playback.js for the player), so Settings and
+       playback never disagree. Movies and series have nothing to choose. */
     function loadRaw(key, fallback) {
         try { return localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
     }
@@ -509,37 +508,37 @@
     }
 
     (function populatePlayer() {
-        var fmt  = document.getElementById('cfg-live-format');
-        var ply  = document.getElementById('cfg-player-live');
-        var hint = document.getElementById('player-live-hint');
-        if (!fmt || !ply || typeof Playback === 'undefined') return;
+        var sel = document.getElementById('cfg-live-playback');
+        if (!sel || typeof Playback === 'undefined') return;
         var cfg = null;
         try { cfg = Config.resolve(); } catch (e) {}
-        var paint = function () {
-            var ts = fmt.value === 'ts';
-            ply.disabled = ts;
-            ply.value = ts ? 'native' : Playback.livePlayer();
-            if (hint) hint.style.display = ts ? '' : 'none';
-        };
-        var saved = function () {
+        var fmt = Config.liveFormat(cfg);
+        sel.value = fmt === 'ts' ? 'native-ts' : (Playback.livePlayer() === 'hls' ? 'hls-m3u8' : 'native-m3u8');
+        sel.addEventListener('change', function () {
+            var parts = sel.value.split('-');           // player-format
+            Playback.setLivePlayer(parts[0]);
+            Config.setLiveFormat(parts[1]);
             setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
-        };
-        fmt.value = Config.liveFormat(cfg);
-        paint();
-        fmt.addEventListener('change', function () {
-            Config.setLiveFormat(fmt.value);
-            paint();
-            saved();
-            /* The D-pad list is built once per panel and skips disabled
-               controls, so rebuild it now that the player select has been
-               disabled or enabled: otherwise DOWN lands on the disabled select
-               (and LEFT/RIGHT there would still change it), or never reaches
-               the re-enabled one. The ring stays on the format select. */
-            rebuildFocusables();
-            var i = focusables.indexOf(fmt);
-            if (i !== -1) focusIndex = i;
         });
-        ply.addEventListener('change', function () { Playback.setLivePlayer(ply.value); saved(); });
+    }());
+
+    /* When an episode ends: wait this long, then start the next one (any key
+       cancels, OK starts it at once). Off still offers the next episode, it
+       just doesn't start it. Read by player/episodes.js. */
+    (function populateAutoNext() {
+        var sel = document.getElementById('cfg-autonext');
+        if (!sel || typeof Episodes === 'undefined') return;
+        Episodes.AUTONEXT_CHOICES.forEach(function (n) {
+            var o = document.createElement('option');
+            o.value = String(n);
+            o.textContent = n ? I18n.t('settings.autonext_after', { n: n }) : I18n.t('settings.autonext_off');
+            sel.appendChild(o);
+        });
+        sel.value = String(Episodes.autoNextSec());
+        sel.addEventListener('change', function () {
+            Episodes.setAutoNextSec(parseInt(sel.value, 10));
+            setStatus('player-pref-status', I18n.t('settings.saved_next_stream'), 'ok', 4000);
+        });
     }());
 
     /* ── Subtitles panel: appearance ──────────────────────────────────────────

@@ -50,9 +50,20 @@ window.Episodes = (function () {
     var OUTRO_TAIL_SEC = 90;
     var OUTRO_TAIL_PCT = 0.97;
 
-    /* Seconds to wait before moving on by itself once an episode ends. Long
-       enough to say no, short enough not to feel stuck. */
-    var AUTONEXT_SEC = 8;
+    /* Seconds to wait before moving on by itself once an episode ends, as
+       chosen in Settings → Player (0 = never). AUTONEXT_CHOICES are the
+       options offered there. */
+    var AUTONEXT_KEY = 'vod_autonext_sec';
+    var AUTONEXT_CHOICES = [0, 10, 30, 60];
+    var AUTONEXT_DEFAULT = 60;
+
+    function autoNextSec() {
+        var v = parseInt(Store.getRaw(AUTONEXT_KEY, ''), 10);
+        return AUTONEXT_CHOICES.indexOf(v) !== -1 ? v : AUTONEXT_DEFAULT;
+    }
+    function setAutoNextSec(v) {
+        if (AUTONEXT_CHOICES.indexOf(v) !== -1) Store.setRaw(AUTONEXT_KEY, String(v));
+    }
 
     var _meta = null;
     var _metaNote = '';    // why the handover was rejected, if it was
@@ -338,7 +349,8 @@ window.Episodes = (function () {
 
     return {
         INTRO_KEY: INTRO_KEY,
-        AUTONEXT_SEC: AUTONEXT_SEC,
+        AUTONEXT_CHOICES: AUTONEXT_CHOICES,
+        autoNextSec: autoNextSec, setAutoNextSec: setAutoNextSec,
         DEFAULT_INTRO_SKIP: DEFAULT_INTRO_SKIP,
         init: init, resolving: resolving, describe: describe,
         hasNext: hasNext, nextEntry: nextEntry, currentSubs: currentSubs, nextLabel: nextLabel, playNext: playNext,

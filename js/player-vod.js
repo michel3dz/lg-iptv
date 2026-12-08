@@ -251,11 +251,14 @@
         hidePill();
     }
 
-    /* An episode that has finished should not sit on a black screen. Give a
-       few seconds to object — any key cancels — then move on. */
+    /* An episode that has finished should not sit on a black screen. Give
+       the time chosen in Settings → Player to object — any key cancels —
+       then move on. Off (0): the "Next episode" pill stays up and waits. */
     video.addEventListener('ended', function () {
         if (typeof Episodes === 'undefined' || !Episodes.hasNext()) return;
-        autoNextAt = Date.now() + (Episodes.AUTONEXT_SEC * 1000);
+        var wait = Episodes.autoNextSec();
+        if (!wait) { refreshPill(); if (pillVisible() && !subsOpen) focusPill(); return; }
+        autoNextAt = Date.now() + (wait * 1000);
         refreshPill();
         clearInterval(pillTimer);
         pillTimer = setInterval(refreshPill, 250);
